@@ -517,10 +517,17 @@ function loginView(msg,tab){
 }
 function gateView(){
   $('#app').innerHTML=`<div class="lg"><div class="lc" style="width:min(420px,100%)"><h2>Dokumen ISO</h2><p>PT Karya Indah Multiguna. Pilih cara masuk Anda.</p>
-  <button class="gb" id="g1"><span class="gi"><svg viewBox="0 0 24 24"><path d="M4 21V5l8-2v18M12 8h8v13M2 21h20M7 8h2M7 12h2M7 16h2M15 12h2M15 16h2"/></svg></span><span><b>Internal KIM</b><small>Karyawan PT Karya Indah Multiguna. Masuk dengan NIK dan kode akses, atau dengan email.</small></span></button>
-  <button class="gb" id="g2"><span class="gi"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg></span><span><b>Auditor</b><small>Tamu audit. Masuk dengan kode akses 5 angka dari admin.</small></span></button>
-  <button class="gb" id="g3"><span class="gi"><svg viewBox="0 0 24 24"><path d="M9 4h6l1 2h3v14H5V6h3z"/><path d="M8.5 13l2.5 2.5 4.5-5"/></svg></span><span><b>Audit Internal</b><small>Jadwal audit, dokumen yang diaudit, dan temuan. Masuk dengan kode akses atau email.</small></span></button></div></div>`;
-  $('#g1').onclick=async()=>{if(!demo){try{const {data:{session}}=await sb.auth.getSession();if(session){boot();return}}catch(e){}}loginView('','kode')};$('#g2').onclick=()=>{location.href='audit.html'};$('#g3').onclick=()=>{location.href='internal-audit.html'}}
+  <button class="gb" id="g1"><span class="gi"><svg viewBox="0 0 24 24"><path d="M4 21V5l8-2v18M12 8h8v13M2 21h20M7 8h2M7 12h2M7 16h2M15 12h2M15 16h2"/></svg></span><span><b>Internal KIM</b><small>Karyawan PT Karya Indah Multiguna. Pilih untuk masuk ke Dokumen ISO atau Audit Internal.</small></span></button>
+  <button class="gb" id="g2"><span class="gi"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg></span><span><b>Auditor Eksternal</b><small>Tamu audit dari luar perusahaan. Masuk dengan kode akses 5 angka dari admin.</small></span></button></div></div>`;
+  $('#g1').onclick=()=>internalView();$('#g2').onclick=()=>{location.href='audit.html'}}
+function internalView(){
+  $('#app').innerHTML=`<div class="lg"><div class="lc" style="width:min(420px,100%)"><h2>Internal KIM</h2><p>Khusus karyawan PT Karya Indah Multiguna. Pilih tujuan Anda.</p>
+  <button class="gb" id="i1"><span class="gi"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/></svg></span><span><b>Dokumen ISO</b><small>Baca dokumen mutu perusahaan (prosedur, instruksi kerja, formulir).</small></span></button>
+  <button class="gb" id="i2"><span class="gi"><svg viewBox="0 0 24 24"><path d="M9 4h6l1 2h3v14H5V6h3z"/><path d="M8.5 13l2.5 2.5 4.5-5"/></svg></span><span><b>Audit Internal</b><small>Jadwal audit, checklist, dan temuan audit internal.</small></span></button>
+  <div class="lfr"><button type="button" class="lk" id="ib">Kembali</button></div></div></div>`;
+  $('#i1').onclick=async()=>{if(!demo){try{const {data:{session}}=await sb.auth.getSession();if(session){boot();return}}catch(e){}}loginView('','kode')};
+  $('#i2').onclick=()=>{location.href='internal-audit.html'};
+  $('#ib').onclick=()=>gateView()}
 async function sendReset(email){
   if(demo){toast('Mode demo: tidak berlaku');return false}
   const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:new URL('reset.html',location.href).href});
