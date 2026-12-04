@@ -225,7 +225,7 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
       if(r&&typeof r.then==='function'){const b=this;b.classList.add('ld');const x=()=>b.classList.remove('ld');r.then(x,x)}
       return r})}});
   // pindah tab: tampilkan putaran sampai halaman diganti
-  document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.jb[data-v]');if(!b||b.classList.contains('on'))return;b.classList.add('ld');setTimeout(()=>b.classList.remove('ld'),2500)},true);
+  document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.jb[data-v]');if(!b||b.classList.contains('on'))return;setTimeout(()=>{if(!b.isConnected)return;b.classList.add('ld');setTimeout(()=>b.classList.remove('ld'),2500)},0)},true);
 })();
 const SB_URL='https://jvrcmvazuhbxlktnzwer.supabase.co', SB_KEY='sb_publishable_De5UwPKibjXjQ2dFSbaAgw_jPMluQxS', BUCKET='iso-pages';
 // sesi auditor dipisah dari sesi karyawan agar tidak saling menimpa
