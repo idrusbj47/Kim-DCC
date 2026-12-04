@@ -204,10 +204,29 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
 .rb{padding:calc(10px + env(safe-area-inset-top)) 10px 10px;gap:8px;flex-wrap:wrap}.rb b{flex:1 1 40%}
 .cgrid input,.cr input,.cr textarea,.in,.fl input,.mdl input,.mdl select,.mdl textarea{font-size:16px}
 }
+/* animasi memuat pada tombol */
+@keyframes spn{to{transform:rotate(360deg)}}
+.ld{position:relative;pointer-events:none;color:transparent!important;cursor:progress}
+.ld::after{content:"";position:absolute;left:50%;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border:2.5px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:spn .7s linear infinite}
+.bs.ld::after{width:14px;height:14px;margin:-7px 0 0 -7px;border-width:2px}
+.btn.g.ld::after,.jb:not(.on).ld::after{border-color:rgba(10,91,214,.25);border-top-color:var(--pri)}
+.btn.r.ld::after{border-color:rgba(194,37,92,.25);border-top-color:#c2255c}
+.ld:disabled{opacity:1}
 </style></head>
 <body><div id="app"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.58.0/dist/umd/supabase.min.js"></script>
 <script>
+// tombol yang menjalankan proses (async) otomatis menampilkan animasi putar sampai proses selesai
+(function(){const d=Object.getOwnPropertyDescriptor(HTMLElement.prototype,'onclick');if(!d)return;
+  Object.defineProperty(HTMLButtonElement.prototype,'onclick',{configurable:true,get(){return d.get.call(this)},set(fn){
+    if(typeof fn!=='function')return d.set.call(this,fn);
+    d.set.call(this,function(e){if(this.classList.contains('ld')){e&&e.preventDefault();return}
+      const r=fn.call(this,e);
+      if(r&&typeof r.then==='function'){const b=this;b.classList.add('ld');const x=()=>b.classList.remove('ld');r.then(x,x)}
+      return r})}});
+  // pindah tab: tampilkan putaran sampai halaman diganti
+  document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.jb[data-v]');if(!b||b.classList.contains('on'))return;b.classList.add('ld');setTimeout(()=>b.classList.remove('ld'),2500)},true);
+})();
 const SB_URL='https://jvrcmvazuhbxlktnzwer.supabase.co', SB_KEY='sb_publishable_De5UwPKibjXjQ2dFSbaAgw_jPMluQxS', BUCKET='iso-pages';
 // sesi auditor dipisah dari sesi karyawan agar tidak saling menimpa
 const sb=supabase.createClient(SB_URL,SB_KEY,{auth:{storageKey:'kim-ia-auth',persistSession:true,autoRefreshToken:true}});
@@ -300,12 +319,12 @@ function gateView(msg,tab){VIEW='gate';tab=tab||'kode';clearInterval(timer);S=nu
         const r=await sb.rpc('ia_masuk',{p_nik:nik,p_code:code});if(r.error)throw new Error(/ia_masuk/i.test(r.error.message||'')?'Fitur kode per NIK belum aktif di server. Hubungi admin KIM.':r.error.message);const d=r.data;
         if(!d||!d.ok){er(d&&d.reason==='limit'?'Terlalu banyak percobaan salah. Coba lagi beberapa menit lagi.':'NIK atau kode salah, atau kode sudah kedaluwarsa. Minta kode baru ke admin.');b.disabled=false;return}
         await enterKode(d)}catch(e){er('Gagal: '+(e.message||e));b.disabled=false}};
-    $('#go').onclick=go;['#cd','#nm'].forEach(i=>$(i).addEventListener('keydown',e=>{if(e.key==='Enter')go()}));$('#nm').focus()}
+    $('#go').onclick=go;['#cd','#nm'].forEach(i=>$(i).addEventListener('keydown',e=>{if(e.key==='Enter')$('#go').click()}));$('#nm').focus()}
   else{const go=async()=>{const b=$('#go');er('');b.disabled=true;
       try{const {error}=await sb.auth.signInWithPassword({email:$('#em').value.trim(),password:$('#pw').value});
         if(error){er(/invalid login/i.test(error.message)?'Email atau kata sandi salah.':'Gagal masuk: '+error.message);b.disabled=false;return}
         await enterStaff()}catch(e){er('Gagal: '+(e.message||e));b.disabled=false}};
-    $('#go').onclick=go;['#em','#pw'].forEach(i=>$(i).addEventListener('keydown',e=>{if(e.key==='Enter')go()}));$('#em').focus()}}
+    $('#go').onclick=go;['#em','#pw'].forEach(i=>$(i).addEventListener('keydown',e=>{if(e.key==='Enter')$('#go').click()}));$('#em').focus()}}
 async function enterKode(d){
   S={mode:'kode',nik:d.nik,nama:d.nama,label:d.nama,exp:new Date(d.exp).getTime(),admin:false,dcc:false,lead:false,role:'user',all:false,grants:[]};
   try{const r=await sb.rpc('iso_hak_saya'),h=r.data;if(h&&h.ok){const gs=Array.isArray(h.grants)?h.grants:[];S.grants=gs;S.dcc=h.role==='dcc'||gs.includes('dcc');S.lead=gs.includes('lead');S.all=S.dcc||S.lead;S.dept=h.dept||'';S.bagian=h.bagian||'';
@@ -455,6 +474,71 @@ async function sumView(){const lv=$('#lv');lv.innerHTML='<div class="empty">Memu
   draw()}
 
 
+
+// ---------- input manual data audit (khusus admin) ----------
+// audit yang dikerjakan manual: hasil checklist (C / NC / OBS) dan temuan dicatat di sini supaya ikut terhitung di tab Ringkasan
+let MNJ='',MNR=[],MNC=null,MNT=[];
+async function manView(){const lv=$('#lv');
+  if(!S||!S.admin){lv.innerHTML='<div class="empty">Menu ini khusus admin.</div>';return}
+  if(MNJ&&!JADS.some(j=>j.id===MNJ))MNJ='';
+  lv.innerHTML=`<div class="bh"><h3>Input Manual Data Audit</h3><button class="btn bs" id="mnnj" type="button">+ Jadwal Baru</button></div>
+    <p class="inf">Khusus admin. Untuk audit yang dikerjakan manual (kertas), catat hasil checklist dan temuannya di sini. Datanya langsung ikut dihitung di tab <b>Ringkasan</b> sesuai tahun jadwal audit.</p>
+    <label>Pilih jadwal audit</label><select class="in" id="mnj"><option value="">- Pilih jadwal -</option>${JADS.map(j=>`<option value="${j.id}"${j.id===MNJ?' selected':''}>${esc(tgl(j.tanggal))} &middot; ${esc(j.dept)}${j.bagian?' &rsaquo; '+esc(j.bagian):''}</option>`).join('')}</select>
+    ${JADS.length?'':'<div class="note" style="margin-top:8px">Belum ada jadwal. Tekan <b>+ Jadwal Baru</b> untuk membuat jadwal audit (tanggal dan departemen) lebih dulu.</div>'}
+    <div id="mnb" style="margin-top:12px"></div>`;
+  $('#mnnj').onclick=()=>jadwalForm();
+  $('#mnj').onchange=e=>{MNJ=e.target.value;mnLoad()};
+  if(MNJ)mnLoad()}
+async function mnLoad(){const b=$('#mnb');if(!MNJ){b.innerHTML='';return}
+  b.innerHTML='<div class="empty">Memuat...</div>';
+  const [c,t]=await Promise.all([sb.from('ia_checklist').select('*').eq('jadwal_id',MNJ).maybeSingle(),sb.from('ia_temuan').select('*').eq('jadwal_id',MNJ).order('nomor')]);
+  if(c.error||t.error){b.innerHTML='<div class="empty">Gagal memuat: '+esc((c.error||t.error).message)+'</div>';return}
+  MNC=c.data||null;MNT=t.data||[];
+  MNR=((MNC&&MNC.butir)||[]).filter(r=>r.man).map(r=>({k:r.ref||'',q:r.q==='(input manual)'?'':(r.q||''),f:r.f||'C'}));
+  mnDraw()}
+function mnRows(){const el=$('#mnrows');if(!el)return;
+  el.innerHTML=MNR.length?MNR.map((r,i)=>`<div class="mnr" data-i="${i}" style="display:flex;gap:6px;align-items:center;margin-bottom:6px"><span style="width:24px;font-size:12px;color:var(--mut);text-align:right">${i+1}</span><input class="in" data-f="k" value="${esc(r.k)}" placeholder="Klausul" style="width:84px;margin:0"><input class="in" data-f="q" value="${esc(r.q)}" placeholder="Butir yang diperiksa (opsional)" style="flex:1;min-width:0;margin:0"><select class="in" data-f="f" style="width:auto;margin:0">${['C','NC','OBS'].map(h=>`<option${h===r.f?' selected':''}>${h}</option>`).join('')}</select><button class="btn r bs" data-rm="${i}" type="button" title="Hapus baris">&times;</button></div>`).join(''):'<div class="sm-empty">Belum ada baris. Tambahkan lewat isi cepat di atas.</div>';
+  el.querySelectorAll('.mnr [data-f]').forEach(x=>{const h=()=>{MNR[+x.closest('.mnr').dataset.i][x.dataset.f]=x.value;mnCnt()};x.oninput=h;x.onchange=h});
+  el.querySelectorAll('[data-rm]').forEach(x=>x.onclick=()=>{MNR.splice(+x.dataset.rm,1);mnRows();mnCnt()});mnCnt()}
+function mnCnt(){const el=$('#mnct');if(!el)return;const n=h=>MNR.filter(r=>r.f===h).length;el.textContent=MNR.length+' baris manual: C '+n('C')+' \u00b7 NC '+n('NC')+' \u00b7 OBS '+n('OBS')}
+function mnDraw(){const b=$('#mnb');if(!b)return;
+  const all=(MNC&&MNC.butir)||[],oth=all.filter(r=>!r.man),cn=h=>oth.filter(r=>r.f===h).length;
+  const tc=MNT.filter(x=>x.status==='Ditutup').length;
+  b.innerHTML=`<div class="box" style="margin-bottom:12px"><div class="bh"><h3 style="font-size:15px">A. Hasil Checklist</h3></div>
+      <p class="inf" style="margin:0 0 8px">${oth.length?`Checklist yang sudah diisi auditor di aplikasi: ${oth.length} butir (C ${cn('C')} &middot; NC ${cn('NC')} &middot; OBS ${cn('OBS')}). Baris manual di bawah ditambahkan ke jumlah ini.`:'Belum ada checklist yang diisi auditor di aplikasi untuk jadwal ini.'}</p>
+      <label>Isi cepat: tambah beberapa baris sekaligus</label>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px"><input class="in" id="mnn" type="number" min="1" max="200" value="1" style="width:84px;margin:0"><select class="in" id="mnh" style="width:auto;margin:0"><option value="C">C (Sesuai)</option><option value="NC">NC (Tidak sesuai)</option><option value="OBS">OBS (Observasi)</option></select><button class="btn g bs" id="mnadd" type="button">Tambah baris</button></div>
+      <div id="mnrows"></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px"><span class="inf" id="mnct" style="margin:0"></span><button class="btn bs" id="mnsv" type="button">Simpan Checklist Manual</button></div>
+      <div class="note" style="margin-top:8px">Baris NC/OBS di sini hanya dihitung di Ringkasan (Hasil Pemeriksaan Checklist). Jumlah temuan dicatat terpisah di bagian B.</div></div>
+    <div class="box"><div class="bh"><h3 style="font-size:15px">B. Temuan (${MNT.length}${MNT.length?` &middot; ${tc} Close &middot; ${MNT.length-tc} Open`:''})</h3><button class="btn bs" id="mntn" type="button">+ Tambah Temuan</button></div>
+      ${MNT.length?MNT.map(t=>`<div class="tm"><div class="h">${tHd(t)}<span class="tag k-${esc(t.kategori)}">${esc(katL(t.kategori))}</span>${t.klausul?`<span class="m">Klausul ${esc(t.klausul)}</span>`:''}<span class="m">${t.due?'Target '+esc(tgl(t.due)):'Tanpa target'}</span></div>${urT(t)?`<p>${esc(urT(t).slice(0,160))}${urT(t).length>160?'...':''}</p>`:''}<div class="hr"><select class="in" data-st="${t.id}" style="width:auto;margin:0"><option value="Terbuka"${t.status!=='Ditutup'?' selected':''}>Open</option><option value="Ditutup"${t.status==='Ditutup'?' selected':''}>Close</option></select><button class="btn r bs" data-dt="${t.id}" type="button">Hapus</button></div></div>`).join(''):'<div class="sm-empty">Belum ada temuan untuk jadwal ini.</div>'}</div>
+    <div style="margin-top:12px"><button class="btn g bs" id="mnrg" type="button">Lihat Ringkasan</button></div>`;
+  mnRows();
+  $('#mnadd').onclick=()=>{const n=Math.max(1,Math.min(200,+$('#mnn').value||1)),h=$('#mnh').value;for(let i=0;i<n;i++)MNR.push({k:'',q:'',f:h});mnRows()};
+  $('#mnsv').onclick=async()=>{const bt=$('#mnsv');bt.disabled=true;try{await mnSaveCL();toast('Checklist manual tersimpan');await mnLoad()}catch(e){toast('Gagal: '+(e.message||e));bt.disabled=false}};
+  $('#mntn').onclick=()=>mnTemuan();
+  $('#mnrg').onclick=()=>{VT='sum';listView()};
+  b.querySelectorAll('[data-st]').forEach(x=>x.onchange=async()=>{const r=await sb.from('ia_temuan').update({status:x.value}).eq('id',x.dataset.st);if(r.error){toast('Gagal: '+r.error.message);return mnLoad()}toast('Status diperbarui');mnLoad()});
+  b.querySelectorAll('[data-dt]').forEach(x=>x.onclick=async()=>{if(!await secure('Hapus temuan ini?'))return;const r=await sb.from('ia_temuan').delete().eq('id',x.dataset.dt);if(r.error){toast('Gagal: '+r.error.message);return}toast('Temuan dihapus');mnLoad()})}
+async function mnSaveCL(){const j=JADS.find(x=>x.id===MNJ);if(!j)throw new Error('Pilih jadwal dulu');
+  const man=MNR.map(r=>({doc:'',q:String(r.q||'').trim()||'(input manual)',ref:String(r.k||'').trim(),cu:'',f:r.f,note:'',man:true,tm:true}));
+  const butir=[...((MNC&&MNC.butir)||[]).filter(r=>!r.man),...man],now=new Date().toISOString();let r;
+  if(MNC)r=await sb.from('ia_checklist').update({butir,updated_by:S.nama,updated_at:now}).eq('jadwal_id',MNJ);
+  else{const dp=[j.dept,j.bagian].filter(Boolean).join(' > ');
+    r=await sb.from('ia_checklist').insert({jadwal_id:MNJ,header:{tgl:j.tanggal||'',no:'',dept:dp,auditor:j.auditor||'',auditee:j.auditee||'',dept2:dp},butir,sig_auditee:null,sig_auditor:null,final:false,updated_by:S.nama,updated_at:now})}
+  if(r.error)throw r.error}
+function mnTemuan(){
+  modal(`<h2>Tambah Temuan Manual</h2><p>Dicatat untuk jadwal yang dipilih dan langsung terhitung di Ringkasan.</p>
+    <label>Kategori</label><select id="mk"><option value="Mayor">Mayor</option><option value="Minor" selected>Minor</option><option value="OFI">OBS (Observasi)</option></select>
+    <label>Klausul (opsional)</label><input id="mc" placeholder="Mis. 7.5.3">
+    <label>Uraian temuan (opsional)</label><textarea id="mu" rows="4" placeholder="Boleh dikosongkan dan diisi nanti"></textarea>
+    <label>PIC (opsional)</label><input id="mp">
+    <label>Status</label><select id="ms"><option value="Terbuka">Open</option><option value="Ditutup">Close</option></select>
+    <label>Target perbaikan (opsional)</label><input id="md" type="date">`,
+  async()=>{const o={jadwal_id:MNJ,kategori:$('#mk').value,klausul:$('#mc').value.trim()||null,uraian:$('#mu').value.trim()||UR0,pic:$('#mp').value.trim()||null,status:$('#ms').value,due:$('#md').value||null,dibuat_oleh:S.nama};
+    const r=await tmIns0(o);if(r.error)throw r.error;toast('Temuan ditambahkan');await mnLoad()},'Simpan')}
+
 // ---------- simpan ringkasan sebagai gambar (PNG) ----------
 function smShotWire(lv,Y){
   const btn=lv.querySelector('#smss'),sh=lv.querySelector('#smsh'),el=lv.querySelector('#smcap');if(!btn||!el)return;
@@ -484,7 +568,7 @@ const jcard=(j,adm)=>{const ra=isMe(j,'auditor_nik'),re=isMe(j,'auditee_nik');
 async function listView(){VIEW='list';armBack();if(!S||S.mode!=='kode')clearInterval(timer);await clFlush();J=null;TAB='dok';
   await loadPers();await loadGuide();
   const r=await sb.from('ia_jadwal').select('*').order('tanggal',{ascending:false});JADS=r.data||[];
-  const lk=!!S.nik,tb=[...(S.all?[['sum','Ringkasan']]:[]),['jd','Jadwal'],...((lk||S.all)?[['cl','Checklist'],['tm','Temuan']]:[]),...(!S.all?[['sum','Ringkasan']]:[])];
+  const lk=!!S.nik,tb=[...(S.all?[['sum','Ringkasan']]:[]),['jd','Jadwal'],...((lk||S.all)?[['cl','Checklist'],['tm','Temuan']]:[]),...(!S.all?[['sum','Ringkasan']]:[]),...(S.admin?[['man','Input Manual']]:[])];
   if(!tb.some(x=>x[0]===VT))VT=tb[0][0];
   $('#app').innerHTML=hdr('Audit Internal')+`<main class="wrap">${guideCard()}<div class="tabs" style="margin:0 0 12px;flex-wrap:wrap">${tb.map(x=>`<button class="jb${x[0]===VT?' on':''}" data-v="${x[0]}">${x[1]}</button>`).join('')}</div><div class="box" id="lv"></div></main>`;bindHdr();guideWire();
   document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{VT=b.dataset.v;listView()});
@@ -530,7 +614,8 @@ async function listView(){VIEW='list';armBack();if(!S||S.mode!=='kode')clearInte
       $('#tN').textContent=n;$('#tL').innerHTML=body||'<div class="empty">Belum ada temuan.</div>';wire()};
     lv.querySelectorAll('[data-tr]').forEach(b=>b.onclick=()=>{TR=b.dataset.tr;listView()});
     $('#tQ').oninput=e=>{fq=e.target.value;draw()};$('#tK').onchange=e=>{fk=e.target.value;draw()};$('#tS').onchange=e=>{fst=e.target.value;draw()};scWire();draw()}
-  else if(VT==='sum')sumView()}
+  else if(VT==='sum')sumView()
+  else if(VT==='man'&&S.admin)manView()}
 
 function parseWaktu(t){const z=n=>String(n).padStart(2,'0'),a=String(t||''),m=a.match(/(\d{1,2})[.:](\d{2})\s*[-~\u2013]\s*(\d{1,2})[.:](\d{2})/);
   if(m)return[z(m[1])+':'+m[2],z(m[3])+':'+m[4]];const o=a.match(/^\s*(\d{1,2})[.:](\d{2})\s*$/);return o?[z(o[1])+':'+o[2],'']:['','']}
