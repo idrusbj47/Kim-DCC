@@ -72,11 +72,12 @@ textarea{resize:vertical;min-height:70px}
 .sm-chip.on{background:var(--nav);color:#fff;border-color:var(--nav)}
 .sm-kpi{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 @media(min-width:760px){.sm-kpi{grid-template-columns:repeat(4,minmax(0,1fr))}}
-.sm-k{background:#fff;border:1px solid var(--line);border-left:3px solid var(--ka,#94a3b8);border-radius:12px;padding:12px 14px;color:var(--ink);min-height:88px;display:flex;flex-direction:column;justify-content:space-between}
-.sm-k span{font-size:12px;font-weight:600;color:var(--mut)}
-.sm-k b{display:block;font-size:28px;line-height:1.1;font-weight:700;margin-top:4px;color:var(--ink)}
+.sm-k{background:var(--kb,#fff);border:1px solid var(--kl,#e2e8f0);border-top:3px solid var(--ka,#94a3b8);border-radius:14px;padding:12px 14px;color:var(--ink);min-height:92px;display:flex;flex-direction:column;justify-content:space-between;box-shadow:0 1px 2px rgba(15,31,61,.04)}
+.sm-k span{display:flex;justify-content:space-between;align-items:center;font-size:12.5px;font-weight:700;color:var(--ink)}
+.sm-k span svg{width:18px;height:18px;stroke:var(--ka);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;opacity:.85}
+.sm-k b{display:block;font-size:30px;line-height:1.1;font-weight:800;margin-top:4px;color:var(--ka)}
 .sm-k small{font-size:11.5px;color:var(--mut);margin-top:4px}
-.sm-k1{--ka:#64748b}.sm-k2{--ka:#5b9a7d}.sm-k3{--ka:#c9a063}.sm-k4{--ka:#b86a7c}
+.sm-k1{--ka:#1f4a85;--kb:#eef3fa;--kl:#d6e1f1}.sm-k2{--ka:#2e7d5b;--kb:#eef7f2;--kl:#d3e8dc}.sm-k3{--ka:#b7791f;--kb:#fcf5e8;--kl:#f1e0bd}.sm-k4{--ka:#a8454f;--kb:#fbf0f1;--kl:#efd3d6}
 .sm-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
 @media(min-width:880px){.sm-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.sm-w{grid-column:1/-1}}
 .sm-c{background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px;box-shadow:0 1px 2px rgba(15,31,61,.04);min-width:0}
@@ -106,7 +107,7 @@ textarea{resize:vertical;min-height:70px}
 .sm-act{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .sm-ss{border:0;border-radius:999px;padding:8px 16px;font:inherit;font-weight:800;font-size:13px;cursor:pointer;background:linear-gradient(135deg,#0b1f4d,#0a5bd6);color:#fff;display:inline-flex;align-items:center;gap:6px;box-shadow:0 2px 8px rgba(10,91,214,.25)}
 .sm-ss.g{background:#e7f8ef;color:#0a7a4b;box-shadow:none}.sm-ss:disabled{opacity:.6}
-.sm-cap{display:none}
+.sm-cap{display:block;background:linear-gradient(135deg,#0b1f4d,#16335f 60%,#1d4478);color:#fff;border-radius:16px;padding:20px 24px;margin-bottom:12px}.sm-cap small{font-size:11px;font-weight:700;letter-spacing:2px;color:#b9c6dc}.sm-cap h2{margin:5px 0 3px;font-size:24px;color:#fff}.sm-cap p{margin:0;font-size:13px;color:#c9d4e6}
 .sm-tw{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:0 -4px}
 .sm-tb{width:100%;border-collapse:collapse;font-size:13px;min-width:560px}
 .sm-tb th{font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:var(--mut);font-weight:800;text-align:center;padding:8px 6px;border-bottom:2px solid var(--line);white-space:nowrap}
@@ -465,10 +466,10 @@ async function sumView(){const lv=$('#lv');lv.innerHTML='<div class="empty">Memu
       <div class="sm-act"><label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;margin:0"><input type="checkbox" id="smpendek" checked style="width:auto;margin:0"> Sampai Daftar Departemen saja</label><button class="sm-ss" id="smss" type="button">&#128247; Simpan Gambar</button><button class="sm-ss g" id="smsh" type="button" style="display:none">Bagikan ke WA</button></div>
       <div class="sm-chips"><button class="sm-chip${Y==='all'?' on':''}" data-y="all" type="button">Semua</button>${yrs.map(y=>`<button class="sm-chip${Y===y?' on':''}" data-y="${y}" type="button">${y}</button>`).join('')}</div></div>
       <div class="sm-kpi">
-        <div class="sm-k sm-k1"><span>Jadwal Audit</span><b>${js.length}</b><small>${done} sudah lewat &middot; ${al.length} auditor mengumpulkan</small></div>
-        <div class="sm-k sm-k3"><span>Total Temuan</span><b>${tt.length}</b><small>${nk('Mayor')} Mayor &middot; ${nk('Minor')} Minor &middot; ${nk('OFI')} OBS</small></div>
-        <div class="sm-k sm-k2"><span>Temuan Ditutup</span><b>${pc(closed,tt.length)}%</b><small>${closed} dari ${tt.length} temuan</small></div>
-        <div class="sm-k sm-k4"><span>Melewati Target</span><b>${over.length}</b><small>${tt.length-closed} temuan belum ditutup</small></div></div>
+        <div class="sm-k sm-k1"><span>Jadwal Audit<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M8 3v4M16 3v4M3.5 10h17"/></svg></span><b>${js.length}</b><small>${done} sudah lewat &middot; ${al.length} auditor mengumpulkan</small></div>
+        <div class="sm-k sm-k3"><span>Total Temuan<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></span><b>${tt.length}</b><small>${nk('Mayor')} Mayor &middot; ${nk('Minor')} Minor &middot; ${nk('OFI')} OBS</small></div>
+        <div class="sm-k sm-k2"><span>Temuan Ditutup<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8.2 12.3l2.6 2.6 5-5.4"/></svg></span><b>${pc(closed,tt.length)}%</b><small>${closed} dari ${tt.length} temuan</small></div>
+        <div class="sm-k sm-k4"><span>Melewati Target<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></span><b>${over.length}</b><small>${tt.length-closed} temuan belum ditutup</small></div></div>
       <div class="sm-grid">
         <div class="sm-c"><h4>Temuan per Kategori</h4><p>Sebaran Mayor, Minor dan OBS</p>${tt.length?dn(KAT.map(k=>[k==='OFI'?'OBS (Observasi)':k,nk(k),MC[k]]),tt.length,'temuan'):'<div class="sm-empty">Belum ada temuan.</div>'}</div>
         <div class="sm-c"><h4>Status Tindak Lanjut</h4><p>Progres penutupan temuan</p>${tt.length?`<div class="sm-pb">${STAT.map(k=>`<u style="width:${ns(k)/tt.length*100}%;background:${SC[k]}" title="${stL(k)}"></u>`).join('')}</div>${STAT.map(k=>`<div class="sm-r"><span><i style="display:inline-block;width:9px;height:9px;border-radius:3px;background:${SC[k]};margin-right:7px"></i>${stL(k)}</span><div class="sm-tr"><u style="width:${pc(ns(k),tt.length)}%;background:${SC[k]}"></u></div><b>${ns(k)}</b></div>`).join('')}`:'<div class="sm-empty">Belum ada temuan.</div>'}</div>
@@ -572,7 +573,7 @@ function smShotWire(lv,Y){
     let cv=await html2canvas(el,{scale:3,backgroundColor:'#f3f6fb',useCORS:true,logging:false,windowWidth:960,
       ignoreElements:n=>(pendek&&n.hasAttribute&&n.hasAttribute('data-bawah'))||n.classList&&(n.classList.contains('sm-act')||n.classList.contains('sm-chips')||n.classList.contains('btn')),
       onclone:(d)=>{const c=d.getElementById('smcap');c.style.width='720px';c.style.padding='18px';c.style.background='#f3f6fb';
-        const st=d.createElement('style');st.textContent='*{transition:none!important;animation:none!important}.sm-cap{display:block!important;background:#fff;color:#0f1f3d;border:1px solid #e2e8f0;border-left:4px solid #0b1f4d;border-radius:12px;padding:16px 20px;margin-bottom:12px}.sm-cap small{font-size:11px;font-weight:700;letter-spacing:1px;color:#64748b}.sm-cap h2{margin:4px 0 2px;font-size:22px}.sm-cap p{margin:0;font-size:13px;color:#64748b}.sm-top{display:none!important}.sm-tw{overflow:visible!important}.sm-tb{min-width:0!important}.sm-kpi{grid-template-columns:repeat(4,minmax(0,1fr))!important}.sm-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}.sm-w{grid-column:1/-1!important}';
+        const st=d.createElement('style');st.textContent='*{transition:none!important;animation:none!important}.sm-cap{margin-bottom:12px}.sm-top{display:none!important}.sm-tw{overflow:visible!important}.sm-tb{min-width:0!important}.sm-kpi{grid-template-columns:repeat(4,minmax(0,1fr))!important}.sm-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}.sm-w{grid-column:1/-1!important}';
         d.head.append(st)}});
     // sisi terpanjang maks 4096 px (batas foto HD WhatsApp)
     const k=4096/Math.max(cv.width,cv.height);
