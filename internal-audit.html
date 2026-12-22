@@ -279,11 +279,11 @@ const sq=t=>{const m=String(t.no_temuan||'').match(/-(\d+)$/);return m?+m[1]:1e9
 async function loadPers(){try{const r=await sb.from('ia_personel').select('*').order('nama');if(r.error){persOff=true;PERS=[]}else{persOff=false;PERS=r.data||[]}}catch(e){persOff=true;PERS=[]}}
 // no. laporan: urut menurut jadwal audit dalam bulan yang sama (jadwal lebih awal diberi nomor lebih dulu)
 async function rptOffset(j){try{const y=+j.tanggal.slice(0,4),m=+j.tanggal.slice(5,7),a=j.tanggal.slice(0,7)+'-01',b=new Date(Date.UTC(y,m,1)).toISOString().slice(0,10);
-  const r=await sb.from('ia_jadwal').select('id,tanggal,waktu').gte('tanggal',a).lt('tanggal',b);
-  const key=x=>x.tanggal+'|'+String(x.waktu||'').replace(/\D/g,'').padEnd(4,'0').slice(0,4)+'|'+x.id;
+  let r=await sb.from('ia_jadwal').select('id,tanggal,waktu,urutan').gte('tanggal',a).lt('tanggal',b);
+  if(r.error)r=await sb.from('ia_jadwal').select('id,tanggal,waktu').gte('tanggal',a).lt('tanggal',b);
+  const key=x=>x.tanggal+'|'+String(x.waktu||'').replace(/\D/g,'').padEnd(4,'0').slice(0,4)+'|'+String(x.urutan||999).padStart(3,'0')+'|'+x.id;
   const prev=(r.data||[]).filter(x=>x.id!==j.id&&key(x)<key(j)).map(x=>x.id);if(!prev.length)return 0;
-  const c=await sb.from('ia_checklist').select('butir').in('jadwal_id',prev);let n=0;
-  (c.data||[]).forEach(x=>(x.butir||[]).forEach(q=>{if(q.f==='NC'||q.f==='OBS')n++}));return n}catch(e){return 0}}
+  const c=await sb.from('ia_temuan').select('id').in('jadwal_id',prev);return (c.data||[]).length}catch(e){return 0}}
 const nz=x=>String(x==null?'':x).trim().toLowerCase().replace(/\s+/g,' ');
 const inScope=(d,j)=>nz(d.dept)==='semua'||(nz(d.dept)===nz(j.dept)&&(!nz(d.bagian)||!nz(j.bagian)||nz(d.bagian)===nz(j.bagian)));
 const where=j=>esc(j.dept)+(j.bagian?' &rsaquo; '+esc(j.bagian):'');
@@ -628,7 +628,7 @@ async function listView(){VIEW='list';armBack();if(!S||S.mode!=='kode')clearInte
     lv.innerHTML=`<div class="bh"><h3>Checklist (<span id="cN"></span>)</h3></div>${scBar()}<div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap"><input class="in" id="cQ" placeholder="Cari departemen / auditor / auditee / no. audit" style="flex:1;min-width:200px"><select id="cS" class="in" style="width:auto"><option value="">Semua status</option><option>Draft</option><option>Final</option><option>Belum dibuat</option></select></div><div id="cL"></div>`;
     const draw=()=>{const rows=base.map(j=>({j,c:C.find(x=>x.jadwal_id===j.id)})).filter(({j,c})=>{const st=!c?'Belum dibuat':c.final?'Final':'Draft';if(fs&&st!==fs)return false;return !fq||hay(j,c&&c.header&&c.header.no).includes(fq.toLowerCase())});$('#cN').textContent=rows.length;
       $('#cL').innerHTML=rows.map(({j,c})=>{const r=(c&&c.butir)||[],st=!c?'Belum dibuat':c.final?'Final':'Draft',nm=r.filter(y=>y.f==='NC'&&y.kat==='Mayor').length,nn=r.filter(y=>y.f==='NC'&&y.kat!=='Mayor').length,no=r.filter(y=>y.f==='OBS').length;
-        return `<div class="row"><div style="flex:1;min-width:0"><b>${where(j)}</b> <span class="tag o">${st}</span>${c&&c.header&&c.header.no?' <span class="tag o">'+esc(c.header.no)+'</span>':''}${isMe(j,'auditor_nik')?' <span class="tag o">Saya auditor</span>':''}${isMe(j,'auditee_nik')?' <span class="tag o">Saya auditee</span>':''}<br><span>${tgl(j.tanggal)} &middot; Auditor: ${esc(j.auditor||'-')}${j.auditee?' &middot; Auditee: '+esc(j.auditee):''}</span><br><span>${r.length} butir &middot; Mayor ${nm} &middot; Minor ${nn} &middot; OBS ${no}${c&&c.updated_by?' &middot; terakhir: '+esc(c.updated_by):''}</span></div><div class="bt"><button class="btn bs" data-cj="${j.id}">Buka</button></div></div>`}).join('')||'<div class="empty">Belum ada checklist.</div>';
+        return `<div class="row"><div style="flex:1;min-width:0"><b>${where(j)}</b>${j.urutan?' <span class="tag o">No. '+esc(j.urutan)+'</span>':''} <span class="tag o">${st}</span>${c&&c.header&&c.header.no?' <span class="tag o">'+esc(c.header.no)+'</span>':''}${isMe(j,'auditor_nik')?' <span class="tag o">Saya auditor</span>':''}${isMe(j,'auditee_nik')?' <span class="tag o">Saya auditee</span>':''}<br><span>${tgl(j.tanggal)} &middot; Auditor: ${esc(j.auditor||'-')}${j.auditee?' &middot; Auditee: '+esc(j.auditee):''}</span><br><span>${r.length} butir &middot; Mayor ${nm} &middot; Minor ${nn} &middot; OBS ${no}${c&&c.updated_by?' &middot; terakhir: '+esc(c.updated_by):''}</span></div><div class="bt"><button class="btn bs" data-cj="${j.id}">Buka</button></div></div>`}).join('')||'<div class="empty">Belum ada checklist.</div>';
       $('#cL').querySelectorAll('[data-cj]').forEach(b=>b.onclick=()=>{J=by(b.dataset.cj);TAB='cl';jadwalView()})};
     $('#cQ').oninput=e=>{fq=e.target.value;draw()};$('#cS').onchange=e=>{fs=e.target.value;draw()};scWire();draw()}
   else if(VT==='tm'){let T=[],fq='',fk='',fst='';lv.innerHTML='<div class="empty">Memuat temuan...</div>';
@@ -658,17 +658,17 @@ function jadwalForm(j){const v=j||{};const [w1,w2]=parseWaktu(v.waktu);const dl=
     :`<label>Auditor</label><input id="ja" value="${esc(v.auditor||'')}" placeholder="Nama auditor / tim">${persOff?'<div class="note" style="margin-bottom:8px">Daftar personel belum aktif (jalankan <b>ia_personel.sql</b>), jadi nama masih diketik manual.</div>':'<div class="note" style="margin-bottom:8px">Daftar personel masih kosong. Isi dulu di <b>Dokumen ISO &rsaquo; Kelola &rsaquo; Pengguna &amp; Akses</b> (beri hak Auditor / Auditee).</div>'}`;
   const chips=(el,arr)=>{el.innerHTML=arr.map(n=>{const p=pNik(n);return `<span class="tag o" style="margin:0 6px 6px 0">${esc(p?p.nama:n)} <a data-rm="${esc(n)}" style="cursor:pointer;margin-left:4px">&times;</a></span>`}).join('')||'<span class="m">Belum dipilih</span>'};
   const m=modal(`<h2>${j?'Ubah':'Jadwal'} Audit</h2><p>Tentukan departemen dan bagian yang diaudit. Dokumen yang terbuka menyesuaikan otomatis.</p>
-  <label>Tanggal audit</label><input id="jt" type="date" value="${esc(v.tanggal||'')}"><label>Waktu audit (mulai &ndash; selesai)</label><div style="display:flex;gap:8px;align-items:center"><input id="jw1" type="time" value="${w1}" style="margin:0 0 10px"><span style="margin-bottom:10px">s/d</span><input id="jw2" type="time" value="${w2}" style="margin:0 0 10px"></div><label>Departemen (sesuai dokumen)</label><select id="jd"><option value="">- Pilih departemen -</option>${depts.map(d=>`<option value="${esc(d)}"${d===v.dept?' selected':''}>${esc(d)}</option>`).join('')}</select><label>Bagian (kosong = semua bagian)</label><select id="jb">${bagOpts(v.dept,v.bagian)}</select><label>Panduan checklist (isi awal checklist auditor)</label><select id="jp"><option value="">Otomatis sesuai departemen</option><option value="NONE"${v.panduan==='NONE'?' selected':''}>Tanpa panduan (checklist kosong)</option>${Object.keys(GD_LBL).map(k=>`<option value="${k}"${v.panduan===k?' selected':''}>${esc(GD_LBL[k])}</option>`).join('')}</select>
+  <label>Tanggal audit</label><input id="jt" type="date" value="${esc(v.tanggal||'')}"><label>Waktu audit (mulai &ndash; selesai)</label><div style="display:flex;gap:8px;align-items:center"><input id="jw1" type="time" value="${w1}" style="margin:0 0 10px"><span style="margin-bottom:10px">s/d</span><input id="jw2" type="time" value="${w2}" style="margin:0 0 10px"></div><label>No. urut audit (opsional)</label><input id="ju" type="number" min="1" inputmode="numeric" placeholder="Mis. 1, 2, 3 (urutan di jadwal resmi pada hari itu)" value="${esc(v.urutan||'')}" style="margin:0 0 10px"><label>Departemen (sesuai dokumen)</label><select id="jd"><option value="">- Pilih departemen -</option>${depts.map(d=>`<option value="${esc(d)}"${d===v.dept?' selected':''}>${esc(d)}</option>`).join('')}</select><label>Bagian (kosong = semua bagian)</label><select id="jb">${bagOpts(v.dept,v.bagian)}</select><label>Panduan checklist (isi awal checklist auditor)</label><select id="jp"><option value="">Otomatis sesuai departemen</option><option value="NONE"${v.panduan==='NONE'?' selected':''}>Tanpa panduan (checklist kosong)</option>${Object.keys(GD_LBL).map(k=>`<option value="${k}"${v.panduan===k?' selected':''}>${esc(GD_LBL[k])}</option>`).join('')}</select>
   ${who}<label>Ruang lingkup / klausul</label><textarea id="jr">${esc(v.ruang_lingkup||'')}</textarea>${dl(['l1',DOCS.map(d=>d.dept)])}${dl(['l2',DOCS.map(d=>d.bagian)])}`,
-  async()=>{const o={tanggal:$('#jt').value,dept:$('#jd').value.trim(),bagian:$('#jb').value.trim()||null,panduan:$('#jp').value||null,ruang_lingkup:$('#jr').value.trim()||null};const a1=$('#jw1').value,a2=$('#jw2').value;if(a2&&!a1)throw new Error('Isi jam mulai audit');o.waktu=a1?a1.replace(':','.')+(a2?' - '+a2.replace(':','.'):''):null;
+  async()=>{const o={tanggal:$('#jt').value,dept:$('#jd').value.trim(),bagian:$('#jb').value.trim()||null,panduan:$('#jp').value||null,ruang_lingkup:$('#jr').value.trim()||null,urutan:+$('#ju').value||null};const a1=$('#jw1').value,a2=$('#jw2').value;if(a2&&!a1)throw new Error('Isi jam mulai audit');o.waktu=a1?a1.replace(':','.')+(a2?' - '+a2.replace(':','.'):''):null;
     if(!o.tanggal||!o.dept)throw new Error('Tanggal dan departemen wajib diisi');
     if(up){const nm=l=>l.map(n=>pNik(n).nama).join(', ')||null;if(!sa.length)throw new Error('Pilih minimal satu auditor');
       o.auditor=nm(sa);o.auditor_nik=sa.join(',');o.auditee=nm(se);o.auditee_nik=se.join(',')||null}
     else o.auditor=$('#ja').value.trim()||null;
     const wr=x=>j?sb.from('ia_jadwal').update(x).eq('id',j.id):sb.from('ia_jadwal').insert(x);
     let r=await wr(o);const lost=[];
-    for(let g=0;g<5&&r.error;g++){const c=['waktu','auditor_nik','auditee_nik','auditee','panduan'].find(c=>c in o&&new RegExp('\\b'+c+'\\b','i').test(r.error.message||''));if(!c)break;if(o[c])lost.push(c);delete o[c];r=await wr(o)}
-    if(r.error)throw r.error;toast(lost.length?'Jadwal disimpan, tapi '+lost.join(', ')+' belum tersimpan: jalankan ia_personel.sql / ia_jadwal_waktu.sql di Supabase'+(lost.includes('panduan')?' (untuk panduan: alter table ia_jadwal add column panduan text;)':''):'Jadwal disimpan');listView()});
+    for(let g=0;g<5&&r.error;g++){const c=['waktu','auditor_nik','auditee_nik','auditee','panduan','urutan'].find(c=>c in o&&new RegExp('\\b'+c+'\\b','i').test(r.error.message||''));if(!c)break;if(o[c])lost.push(c);delete o[c];r=await wr(o)}
+    if(r.error)throw r.error;toast(lost.length?'Jadwal disimpan, tapi '+lost.join(', ')+' belum tersimpan: jalankan ia_personel.sql / ia_jadwal_waktu.sql di Supabase'+(lost.includes('panduan')?' (untuk panduan: alter table ia_jadwal add column panduan text;)':'')+(lost.includes('urutan')?' (untuk No. urut: alter table ia_jadwal add column urutan int;)':''):'Jadwal disimpan');listView()});
   {const jd=m.querySelector('#jd'),jb=m.querySelector('#jb');jd.onchange=()=>{jb.innerHTML=bagOpts(jd.value,'')}}
   if(up){const wire=(cid,sid,arr)=>{const c=m.querySelector(cid),sl=m.querySelector(sid),draw=()=>chips(c,arr);draw();
       sl.onchange=()=>{if(sl.value&&!arr.includes(sl.value))arr.push(sl.value);sl.value='';draw()};
@@ -711,7 +711,7 @@ async function findTab(){const ct=$('#ct');ct.innerHTML='<div class="empty">Memu
   const refHtml=t=>{const r=refOf(t);return r?`<div class="note" style="margin:6px 0;font-size:12px"><b>Acuan checklist</b>${r.doc?'<br>Dokumen: '+esc(r.doc):''}${r.q?'<br>Butir diperiksa: '+esc(r.q):''}${r.n?'<br>Keterangan auditor: '+esc(r.n):''}${r.kl?'<br>Clause: '+esc(r.kl):''}</div>`:''};
   ct.innerHTML=`<div class="bh"><h3>Temuan (${FIND.length})</h3><div class="bt">${FIND.length?'<button class="btn g bs" id="up">Layar Penuh &amp; Cetak</button><button class="btn g bs" id="ua">Unduh Laporan</button>':''}<button class="btn bs" id="nt">+ Catat Temuan</button></div></div>`+(FIND.map(t=>`<div class="tm"><button class="fsb" data-pv="${t.id}" type="button" title="Layar penuh" aria-label="Layar penuh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button><div class="h">${tHd(t)}<span class="tag k-${esc(t.kategori)}">${esc(katL(t.kategori))}</span><span class="tag o">${esc(stL(t.status))}</span>${t.klausul?`<span class="m">Klausul ${esc(t.klausul)}</span>`:''}${t.dokumen_id?`<span class="m">&middot; ${dk(t.dokumen_id)}</span>`:''}</div>${refHtml(t)}${urT(t)?`<p>${esc(urT(t))}</p>`:'<p class="m"><i>Uraian temuan belum diisi auditor.</i></p>'}${t.bukti?`<p class="m"><b>Bukti:</b> ${esc(t.bukti)}</p>`:''}${t.foto?`<img class="fimg" src="${esc(t.foto)}" alt="foto bukti">`:''}<p class="m">PIC: ${esc(t.pic||'-')} &middot; dicatat ${esc(t.dibuat_oleh||'-')}</p>${tlHtml(t)}<div class="hr"><button class="btn bs" data-u="${t.id}">${urT(t)?'Ubah Uraian':'Isi Uraian'}</button><button class="btn g bs" data-r="${t.id}">Unduh Laporan</button>${S.mode==='email'?`<button class="btn g bs" data-f="${t.id}">Tindak Lanjut</button>${S.admin?`<button class="btn r bs" data-d="${t.id}">Hapus</button>`:''}`:''}</div></div>`).join('')||'<div class="empty">Belum ada temuan untuk audit ini.</div>');
   $('#nt').onclick=()=>temuanForm();
-  const lapItems=ids=>FIND.map((t,i)=>({nomor:RO+i+1,kategori:t.kategori,uraian:urT(t),bukti:t.bukti,foto:t.foto||null,klausul:t.klausul,pic:t.pic,ke:i+1,dari:FIND.length,...tlExtra(t)})).filter(x=>!ids||ids.includes(FIND[x.ke-1].id));
+  const lapItems=ids=>FIND.map((t,i)=>({auditor:t.auditor||'',nomor:RO+i+1,kategori:t.kategori,uraian:urT(t),bukti:t.bukti,foto:t.foto||null,klausul:t.klausul,pic:t.pic,ke:i+1,dari:FIND.length,...tlExtra(t)})).filter(x=>!ids||ids.includes(FIND[x.ke-1].id));
   const lapBase=()=>({area:areaOf(J),tgl:J.tanggal,auditee:J.auditee||'',auditor:J.auditor||S.nama,lingkup:J.ruang_lingkup||'',waktu:J.waktu||''});
   const lapT=ids=>laporanForm(lapItems(ids),lapBase());
   const ua=$('#ua');if(ua)ua.onclick=()=>lapT();
@@ -1415,15 +1415,18 @@ async function laporanPdf(list){
 // ---------- Laporan Temuan Internal Audit (KIM-FM-QAD-019): unduh Word & PDF, isian saja, tanda tangan manual ----------
 let RPTF={waktu:''};
 const JENIS_LAP={Mayor:'Mayor',Minor:'Minor',OFI:'Observasi'};
-const areaOf=j=>j.dept+(j.bagian?' - '+j.bagian:'');
+// nama lengkap hanya untuk dept tanpa bagian; dept yang tidak ada di daftar (MAN, QAD, dll) tetap kode. Ubah di sini bila perlu.
+const DEPT_NAMA={PUR:'Purchasing',DCC:'Document Control Center',HRD:'HRD & GA',MKT:'Marketing',PPC:'Production Planning & Control',PRO:'Produksi',PRP:'Pre-Press'};
+const deptFull=d=>{const k=String(d||'').trim(),n=DEPT_NAMA[k.toUpperCase()];return !n?k:(n===k||/^[A-Z &]+$/.test(n)&&n.startsWith(k)?n:n+' ('+k+')')};
+const areaOf=j=>j.bagian?(String(j.dept||'').trim().toUpperCase()==='HRD'?'HRD & GA':j.dept)+' - '+j.bagian:deptFull(j.dept);
 async function clLaporan(){const h=CL.header,fl=CL.rows.filter(r=>r.f==='NC'||r.f==='OBS');
   if(!fl.length)return toast('Belum ada butir NC / OBS di checklist');
   if(!CL.final)return toast('Finalkan checklist dulu: temuan baru masuk tab Temuan setelah itu');
   const ids=fl.map(r=>r.tid).filter(Boolean);if(!ids.length)return toast('Temuan belum terbentuk, buka tab Temuan');
   const q=await sb.from('ia_temuan').select('*').in('id',ids);
   if(q.error||!(q.data||[]).length)return toast('Gagal memuat temuan');const T=q.data.sort((x,y)=>sq(x)-sq(y)||x.nomor-y.nomor),RO=await rptOffset(J);
-  laporanForm(T.map((t,i)=>({nomor:RO+i+1,kategori:t.kategori,uraian:urT(t),bukti:t.bukti,foto:t.foto||null,klausul:t.klausul,pic:t.pic||h.auditee,ke:i+1,dari:T.length,...tlExtra(t)})),
-    {area:String(h.dept||J.dept).replace(/\s*>\s*/g,' - '),tgl:h.tgl||J.tanggal,auditee:h.auditee,auditor:h.auditor||J.auditor||S.nama,lingkup:J.ruang_lingkup||'',waktu:J.waktu||''})}
+  laporanForm(T.map((t,i)=>({auditor:t.auditor||'',nomor:RO+i+1,kategori:t.kategori,uraian:urT(t),bukti:t.bukti,foto:t.foto||null,klausul:t.klausul,pic:t.pic||h.auditee,ke:i+1,dari:T.length,...tlExtra(t)})),
+    {area:areaOf(J),tgl:h.tgl||J.tanggal,auditee:h.auditee,auditor:h.auditor||J.auditor||S.nama,lingkup:J.ruang_lingkup||'',waktu:J.waktu||''})}
 const rptExtra=t=>({akar:t.akar||'',perb:t.perb||'',cegah:t.cegah||'',tp:t.tp?tgl(t.tp):'',tc:t.tc?tgl(t.tc):''});
 
 
@@ -1438,7 +1441,7 @@ function laporanForm(items,base){if(!items.length)return;const one=items.length=
   <label>Format</label><select id="rf"><option value="both">Word dan PDF</option><option value="docx">Word (.docx)</option><option value="pdf">PDF</option></select>`,
   async()=>{RPTF.waktu=$('#rw').value.trim();const fm=$('#rf').value,tl=one?$('#rt').value.trim():'',tg=base.tgl||J.tanggal;
     if(!tg)throw new Error('Tanggal audit belum diisi');
-    const list=items.map((t,i)=>({no:RPT_NO(tg,+$(`[data-ni="${i}"]`).value||t.nomor),lembarKe:t.ke,lembarDari:t.dari,area:base.area,tgl:RPT_TGL(tg),lingkup:$('#rl').value.trim(),waktu:RPTF.waktu,auditee:$('#ra').value.trim(),auditor:base.auditor,
+    const list=items.map((t,i)=>({no:RPT_NO(tg,+$(`[data-ni="${i}"]`).value||t.nomor),lembarKe:t.ke,lembarDari:t.dari,area:base.area,tgl:RPT_TGL(tg),lingkup:$('#rl').value.trim(),waktu:RPTF.waktu,auditee:$('#ra').value.trim(),auditor:t.auditor||base.auditor,
       jenis:JENIS_LAP[$(`[data-ji="${i}"]`).value],uraian:t.uraian,bukti:t.bukti,klausul:t.klausul,tindak:tl,fotoUrl:t.foto||null,...rptExtra(t)}));
     for(const x of list)if(x.fotoUrl)x.foto=await fotoJpg(x.fotoUrl).catch(()=>null);
     const nm='Laporan-Temuan_'+String([base.area,tg].join('_')).replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'');
@@ -1520,7 +1523,7 @@ addEventListener('keydown',function(e){if((e.ctrlKey||e.metaKey)&&e.key.toLowerC
   return `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>Laporan Temuan Internal Audit</title><style>${css}</style></head><body>${pages}<script>${js}<\/script></body></html>`}
 function rptView(items,base,title){
   const tg=base.tgl||J.tanggal;if(!tg)return toast('Tanggal audit belum diisi');
-  const list=items.map(t=>({no:RPT_NO(tg,t.nomor),lembarKe:t.ke,lembarDari:t.dari,area:base.area,tgl:RPT_TGL(tg),lingkup:base.lingkup||'ISO 9001 : 2015',waktu:base.waktu||'',auditee:base.auditee||t.pic||'',auditor:base.auditor,jenis:JENIS_LAP[t.kategori]||t.kategori,uraian:t.uraian,bukti:t.bukti,klausul:t.klausul,tindak:'',fotoUrl:t.foto||null,...rptExtra(t)}));
+  const list=items.map(t=>({no:RPT_NO(tg,t.nomor),lembarKe:t.ke,lembarDari:t.dari,area:base.area,tgl:RPT_TGL(tg),lingkup:base.lingkup||'ISO 9001 : 2015',waktu:base.waktu||'',auditee:base.auditee||t.pic||'',auditor:t.auditor||base.auditor,jenis:JENIS_LAP[t.kategori]||t.kategori,uraian:t.uraian,bukti:t.bukti,klausul:t.klausul,tindak:'',fotoUrl:t.foto||null,...rptExtra(t)}));
   prevShow(rptHtml(list),title)}
 function prevShow(html,title){
   const o=document.createElement('div');o.className='rd rp';
