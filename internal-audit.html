@@ -412,7 +412,7 @@ async function guideRemove(){if(!GD||!await secure('Hapus dokumen Jadwal &amp; P
   catch(e){toast('Gagal: '+(e.message||e))}}
 
 // ---------- ringkasan hasil audit (dashboard) ----------
-let SUMY='all';
+let SUMY=String(new Date().getFullYear());
 async function sumView(){const lv=$('#lv');lv.innerHTML='<div class="empty">Memuat ringkasan...</div>';
   let T=[],C=[],SJ=JADS,err='';
   // seluruh role (kode akses maupun email) melihat ringkasan SELURUH audit lewat fungsi server ia_ringkasan (hanya angka, tanpa kode/isi dokumen)
@@ -426,7 +426,7 @@ async function sumView(){const lv=$('#lv');lv.innerHTML='<div class="empty">Memu
   SJ=SJ.map(j=>({...j,auditor:j.auditor||am.get(j.id)||'',auditee:j.auditee||ae.get(j.id)||''}));
   try{if(T.length&&!T.some(x=>x.auditor)){const q=await sb.from('ia_temuan').select('id,auditor');if(!q.error){const m=new Map((q.data||[]).map(x=>[x.id,x.auditor]));T=T.map(x=>({...x,auditor:x.auditor||m.get(x.id)||''}))}}}catch(e){}
   const yrs=[...new Set(SJ.map(j=>String(j.tanggal).slice(0,4)))].sort().reverse();
-  if(SUMY!=='all'&&!yrs.includes(SUMY))SUMY='all';
+  if(SUMY!=='all'&&!yrs.includes(SUMY))SUMY=yrs[0]||'all';
   const MC={Mayor:'#c2255c',Minor:'#e8890c',OFI:'#0a7a4b'},SC={'Terbuka':'#c2255c','Dalam tindakan':'#e8890c','Verifikasi':'#0a5bd6','Ditutup':'#0a7a4b'};
   const draw=()=>{
     const Y=SUMY,js=SJ.filter(j=>Y==='all'||String(j.tanggal).slice(0,4)===Y),ids=new Set(js.map(j=>j.id)),jm=new Map(js.map(j=>[j.id,j]));
