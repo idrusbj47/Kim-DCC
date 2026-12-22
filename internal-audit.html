@@ -488,6 +488,7 @@ async function sumView(){const lv=$('#lv');lv.innerHTML='<div class="empty">Memu
 
 // ---------- input manual data audit (khusus admin) ----------
 // audit yang dikerjakan manual: hasil checklist (C / NC / OBS) dan temuan dicatat di sini supaya ikut terhitung di tab Ringkasan
+let JY=String(new Date().getFullYear());
 let MNJ='',MNR=[],MNC=null,MNT=[],MNY='';
 const mnYrs=()=>[...new Set(JADS.map(j=>String(j.tanggal).slice(0,4)))].sort().reverse();
 const clNat=(a,b)=>String(a).localeCompare(String(b),undefined,{numeric:true});
@@ -612,13 +613,15 @@ async function listView(){VIEW='list';armBack();if(!S||S.mode!=='kode')clearInte
   const hay=(j,x)=>[j.dept,j.bagian,j.auditor,j.auditee,x||''].join(' ').toLowerCase();
   if(VT==='jd'){
     const td=new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);let fq='';
-    lv.innerHTML=`<div class="bh"><h3>Jadwal Audit (<span id="jN"></span>)</h3>${S.admin?'<button class="btn bs" id="nj">+ Jadwal Baru</button>':''}</div>${scBar()}${!lk&&!S.all?'<div class="note" style="margin-bottom:8px">Akun Anda belum ditautkan ke NIK. Hubungi admin agar jadwal dan temuan Anda tampil di beranda.</div>':''}<input class="in" id="jQ" placeholder="Cari departemen / auditor / auditee" style="margin-bottom:8px"><div id="jL"></div>`;
-    const draw=()=>{const src=(sc==='me'?JADS.filter(mineOf):JADS).filter(j=>!fq||hay(j).includes(fq.toLowerCase()));$('#jN').textContent=src.length;
+    const jyl=[...new Set(JADS.map(j=>String(j.tanggal).slice(0,4)))].sort().reverse();
+    if(JY!=='all'&&!jyl.includes(JY))JY=jyl.includes(String(new Date().getFullYear()))?String(new Date().getFullYear()):(jyl[0]||'all');
+    lv.innerHTML=`<div class="bh"><h3>Jadwal Audit (<span id="jN"></span>)</h3>${S.admin?'<button class="btn bs" id="nj">+ Jadwal Baru</button>':''}</div>${scBar()}${!lk&&!S.all?'<div class="note" style="margin-bottom:8px">Akun Anda belum ditautkan ke NIK. Hubungi admin agar jadwal dan temuan Anda tampil di beranda.</div>':''}<div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap"><input class="in" id="jQ" placeholder="Cari departemen / auditor / auditee" style="flex:1;min-width:200px;margin:0"><select class="in" id="jY" style="width:auto;margin:0"><option value="all"${JY==='all'?' selected':''}>Semua tahun</option>${jyl.map(y=>`<option value="${y}"${y===JY?' selected':''}>${y}</option>`).join('')}</select></div><div id="jL"></div>`;
+    const draw=()=>{const src=(sc==='me'?JADS.filter(mineOf):JADS).filter(j=>(JY==='all'||String(j.tanggal).slice(0,4)===JY)&&(!fq||hay(j).includes(fq.toLowerCase())));$('#jN').textContent=src.length;
       if(sc==='me'){const up=src.filter(j=>j.tanggal>=td).sort((x,y)=>x.tanggal.localeCompare(y.tanggal)),pa=src.filter(j=>j.tanggal<td);
         $('#jL').innerHTML=(up.length?`<p class="inf"><b>Mendatang / hari ini</b></p>${up.map(j=>jcard(j,false)).join('')}`:'')+(pa.length?`<p class="inf" style="margin-top:10px"><b>Sebelumnya</b></p>${pa.map(j=>jcard(j,false)).join('')}`:'')+(src.length?'':'<div class="empty">Belum ada jadwal untuk Anda sebagai auditor maupun auditee.</div>')}
       else $('#jL').innerHTML=src.map(j=>jcard(j,S.admin)).join('')||'<div class="empty">Belum ada jadwal audit.</div>';wire()};
     const nj=$('#nj');if(nj)nj.onclick=()=>jadwalForm(null);
-    $('#jQ').oninput=e=>{fq=e.target.value;draw()};scWire();draw()}
+    $('#jQ').oninput=e=>{fq=e.target.value;draw()};$('#jY').onchange=e=>{JY=e.target.value;draw()};scWire();draw()}
   else if(VT==='cl'){let C=[],fq='',fs='';lv.innerHTML='<div class="empty">Memuat checklist...</div>';
     const base=sc==='me'?JADS.filter(mineOf):JADS;
     if(base.length){const q=sc==='me'?await sb.from('ia_checklist').select('jadwal_id,header,butir,final,updated_by').in('jadwal_id',base.map(j=>j.id)):await sb.from('ia_checklist').select('jadwal_id,header,butir,final,updated_by');C=q.data||[]}
