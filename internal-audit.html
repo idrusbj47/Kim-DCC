@@ -465,7 +465,7 @@ async function sumView(){const lv=$('#lv');lv.innerHTML='<div class="empty">Memu
       <div class="sm-act"><label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;margin:0"><input type="checkbox" id="smpendek" checked style="width:auto;margin:0"> Sampai Daftar Departemen saja</label><button class="sm-ss" id="smss" type="button">&#128247; Simpan Gambar</button><button class="sm-ss g" id="smsh" type="button" style="display:none">Bagikan ke WA</button></div>
       <div class="sm-chips"><button class="sm-chip${Y==='all'?' on':''}" data-y="all" type="button">Semua</button>${yrs.map(y=>`<button class="sm-chip${Y===y?' on':''}" data-y="${y}" type="button">${y}</button>`).join('')}</div></div>
       <div class="sm-kpi">
-        <div class="sm-k sm-k1"><span>Jadwal Audit</span><b>${js.length}</b><small>${done} sudah lewat &middot; ${fin} checklist final</small></div>
+        <div class="sm-k sm-k1"><span>Jadwal Audit</span><b>${js.length}</b><small>${done} sudah lewat &middot; ${al.length} auditor mengumpulkan</small></div>
         <div class="sm-k sm-k3"><span>Total Temuan</span><b>${tt.length}</b><small>${nk('Mayor')} Mayor &middot; ${nk('Minor')} Minor &middot; ${nk('OFI')} OBS</small></div>
         <div class="sm-k sm-k2"><span>Temuan Ditutup</span><b>${pc(closed,tt.length)}%</b><small>${closed} dari ${tt.length} temuan</small></div>
         <div class="sm-k sm-k4"><span>Melewati Target</span><b>${over.length}</b><small>${tt.length-closed} temuan belum ditutup</small></div></div>
