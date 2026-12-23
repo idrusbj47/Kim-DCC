@@ -443,7 +443,7 @@ async function sumView(){const lv=$('#lv');lv.innerHTML='<div class="empty">Memu
     // per departemen (semua departemen)
     const kd=j=>(j.dept||'-')+(j.bagian?'/'+j.bagian:''),dm={};js.forEach(j=>{const k=kd(j);const d=dm[k]=dm[k]||{a:0,Mayor:0,Minor:0,OFI:0,t:0,c:0};d.a++;(d.ae=d.ae||new Set());String(j.auditee||'').split(',').map(v=>v.trim()).filter(Boolean).forEach(v=>d.ae.add(v))});
     tt.forEach(x=>{const j=jm.get(x.jadwal_id),k=j?kd(j):'-',d=dm[k]=dm[k]||{a:0,Mayor:0,Minor:0,OFI:0,t:0,c:0};d.t++;if(d[x.kategori]!=null)d[x.kategori]++;if(x.status==='Ditutup')d.c++});
-    const dl=Object.entries(dm).sort((a,b)=>b[1].t-a[1].t||a[0].localeCompare(b[0]));
+    const dl=Object.entries(dm).sort((a,b)=>(b[1].t>0)-(a[1].t>0)||a[0].localeCompare(b[0],'id',{sensitivity:'base'}));
     const dtot=dl.reduce((r,x)=>{['a','Mayor','Minor','OFI','t','c'].forEach(k=>r[k]+=x[1][k]);return r},{a:0,Mayor:0,Minor:0,OFI:0,t:0,c:0});
     const pbar=(c,t)=>{if(!t)return '<span style="color:var(--mut)">-</span>';const v=pc(c,t),col=v>=100?'#0a7a4b':v>=50?'#e8890c':'#c2255c';return `<span class="sm-pc"><span class="sm-tr"><u style="width:${v}%;background:${col}"></u></span><b style="color:${col}">${v}%</b></span>`};
     // auditor yang sudah mengumpulkan: ada temuan, atau checklist sudah final
