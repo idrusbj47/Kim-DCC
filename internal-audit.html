@@ -498,6 +498,9 @@ const mnYrs=()=>[...new Set(JADS.map(j=>String(j.tanggal).slice(0,4)))].sort().r
 const clNat=(a,b)=>String(a).localeCompare(String(b),undefined,{numeric:true});
 const clDl=()=>'<datalist id="mcl">'+[...CLAUSES].sort((a,b)=>clNat(a[0],b[0])).map(c=>`<option value="${esc(c[0]+' '+c[1])}"></option>`).join('')+'</datalist>';
 const audNames=()=>[...new Set([...PERS.filter(p=>p.aktif!==false&&(gOf(p).includes('auditor')||gOf(p).includes('lead'))).map(p=>p.nama),...JADS.flatMap(j=>String(j.auditor||'').split(','))].map(x=>String(x||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+const audFieldHtml=(val,id)=>{const ns=String(val||'').split(',').map(v=>v.trim()).filter(Boolean);return `<label>Auditor yang mengumpulkan</label><div id="${id}wrap">${(ns.length?ns:['']).map((n,i)=>`<input class="ma" list="${id}dl" placeholder="${i?'Nama auditor ke-'+(i+1):'Pilih dari daftar atau ketik nama'}" autocomplete="off" value="${esc(n)}"${i?' style="margin-top:6px"':''}>`).join('')}</div><button class="btn g bs" id="${id}add" type="button" style="margin-top:6px">+ Tambah auditor</button><datalist id="${id}dl">${audNames().map(n=>`<option value="${esc(n)}"></option>`).join('')}</datalist>`};
+const audFieldWire=(root,id)=>{const b=root.querySelector('#'+id+'add');if(b)b.onclick=()=>{const w=root.querySelector('#'+id+'wrap'),i=document.createElement('input');i.className='ma';i.setAttribute('list',id+'dl');i.setAttribute('autocomplete','off');i.placeholder='Nama auditor ke-'+(w.querySelectorAll('.ma').length+1);i.style.marginTop='6px';w.append(i);i.focus()}};
+const audFieldVal=(root,id)=>[...root.querySelectorAll('#'+id+'wrap .ma')].map(i=>i.value.trim()).filter(Boolean).join(', ')||null;
 async function manView(){const lv=$('#lv');
   if(!S||!S.admin){lv.innerHTML='<div class="empty">Menu ini khusus admin.</div>';return}
   if(MNJ&&!JADS.some(j=>j.id===MNJ))MNJ='';
@@ -537,7 +540,7 @@ function mnDraw(){const b=$('#mnb');if(!b)return;
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px"><span class="inf" id="mnct" style="margin:0"></span><button class="btn bs" id="mnsv" type="button">Simpan Checklist Manual</button></div>
       <div class="note" style="margin-top:8px">Baris NC/OBS di sini hanya dihitung di Ringkasan (Hasil Pemeriksaan Checklist). Jumlah temuan dicatat terpisah di bagian B.</div></div>
     <div class="box"><div class="bh"><h3 style="font-size:15px">B. Temuan (${MNT.length}${MNT.length?` &middot; ${tc} Close &middot; ${MNT.length-tc} Open`:''})</h3><button class="btn bs" id="mntn" type="button">+ Tambah Temuan</button></div>
-      ${MNT.length?MNT.map((t,ix)=>`<div class="tm"><div class="h">${tHd(t,ix)}<span class="tag k-${esc(t.kategori)}">${esc(katL(t.kategori))}</span>${t.klausul?`<span class="m">Klausul ${esc(t.klausul)}</span>`:''}${t.auditor?`<span class="m">Auditor ${esc(t.auditor)}</span>`:''}<span class="m">${t.due?'Target '+esc(tgl(t.due)):'Tanpa target'}</span></div>${urT(t)?`<p>${esc(urT(t).slice(0,160))}${urT(t).length>160?'...':''}</p>`:''}<div class="hr"><select class="in" data-st="${t.id}" style="width:auto;margin:0"><option value="Terbuka"${t.status!=='Ditutup'?' selected':''}>Open</option><option value="Ditutup"${t.status==='Ditutup'?' selected':''}>Close</option></select><button class="btn r bs" data-dt="${t.id}" type="button">Hapus</button></div></div>`).join(''):'<div class="sm-empty">Belum ada temuan untuk jadwal ini.</div>'}</div>
+      ${MNT.length?MNT.map((t,ix)=>`<div class="tm"><div class="h">${tHd(t,ix)}<span class="tag k-${esc(t.kategori)}">${esc(katL(t.kategori))}</span>${t.klausul?`<span class="m">Klausul ${esc(t.klausul)}</span>`:''}${t.auditor?`<span class="m">Auditor ${esc(t.auditor)}</span>`:''}<span class="m">${t.due?'Target '+esc(tgl(t.due)):'Tanpa target'}</span></div>${urT(t)?`<p>${esc(urT(t).slice(0,160))}${urT(t).length>160?'...':''}</p>`:''}<div class="hr"><select class="in" data-st="${t.id}" style="width:auto;margin:0"><option value="Terbuka"${t.status!=='Ditutup'?' selected':''}>Open</option><option value="Ditutup"${t.status==='Ditutup'?' selected':''}>Close</option></select><button class="btn g bs" data-te="${t.id}" type="button">Ubah</button><button class="btn r bs" data-dt="${t.id}" type="button">Hapus</button></div></div>`).join(''):'<div class="sm-empty">Belum ada temuan untuk jadwal ini.</div>'}</div>
     <div style="margin-top:12px"><button class="btn g bs" id="mnrg" type="button">Lihat Ringkasan</button></div>`;
   mnRows();
   $('#mnadd').onclick=()=>{const n=Math.max(1,Math.min(200,+$('#mnn').value||1)),h=$('#mnh').value;for(let i=0;i<n;i++)MNR.push({k:'',q:'',f:h});mnRows()};
@@ -545,6 +548,7 @@ function mnDraw(){const b=$('#mnb');if(!b)return;
   $('#mntn').onclick=()=>mnTemuan();
   $('#mnrg').onclick=()=>{VT='sum';listView()};
   b.querySelectorAll('[data-st]').forEach(x=>x.onchange=async()=>{const r=await sb.from('ia_temuan').update({status:x.value}).eq('id',x.dataset.st);if(r.error){toast('Gagal: '+r.error.message);return mnLoad()}toast('Status diperbarui');mnLoad()});
+  b.querySelectorAll('[data-te]').forEach(x=>x.onclick=()=>mnTemuan(MNT.find(t=>t.id===x.dataset.te)));
   b.querySelectorAll('[data-dt]').forEach(x=>x.onclick=async()=>{if(!await secure('Hapus temuan ini?'))return;const r=await sb.from('ia_temuan').delete().eq('id',x.dataset.dt);if(r.error){toast('Gagal: '+r.error.message);return}toast('Temuan dihapus');mnLoad()})}
 async function mnSaveCL(){const j=JADS.find(x=>x.id===MNJ);if(!j)throw new Error('Pilih jadwal dulu');
   const man=MNR.map(r=>({doc:'',q:String(r.q||'').trim()||'(input manual)',ref:String(r.k||'').trim(),cu:'',f:r.f,note:'',man:true,tm:true}));
@@ -553,18 +557,16 @@ async function mnSaveCL(){const j=JADS.find(x=>x.id===MNJ);if(!j)throw new Error
   else{const dp=[j.dept,j.bagian].filter(Boolean).join(' > ');
     r=await sb.from('ia_checklist').insert({jadwal_id:MNJ,header:{tgl:j.tanggal||'',no:'',dept:dp,auditor:j.auditor||'',auditee:j.auditee||'',dept2:dp},butir,sig_auditee:null,sig_auditor:null,final:false,updated_by:S.nama,updated_at:now})}
   if(r.error)throw r.error}
-function mnTemuan(){
-  setTimeout(()=>{const ad=document.querySelector('#maadd');if(ad)ad.onclick=()=>{const i=document.createElement('input');i.className='ma';i.setAttribute('list','mau');i.setAttribute('autocomplete','off');i.placeholder='Nama auditor ke-'+(document.querySelectorAll('#mawrap .ma').length+1);i.style.marginTop='6px';document.querySelector('#mawrap').append(i);i.focus()}},0);
-  modal(`<h2>Tambah Temuan Manual</h2><p>Dicatat untuk jadwal yang dipilih dan langsung terhitung di Ringkasan.</p>
-    <label>Kategori</label><select id="mk"><option value="Mayor">Mayor</option><option value="Minor" selected>Minor</option><option value="OFI">OBS (Observasi)</option></select>
-    <label>Auditor</label><div id="mawrap"><input class="ma" list="mau" placeholder="Pilih dari daftar atau ketik nama" autocomplete="off"></div><button class="btn g bs" id="maadd" type="button" style="margin-top:6px">+ Tambah auditor</button><datalist id="mau">${audNames().map(n=>`<option value="${esc(n)}"></option>`).join('')}</datalist>
-    <label>Klausul (opsional)</label><input id="mc" list="mcl" placeholder="Pilih dari daftar atau ketik, mis. 7.5.3" autocomplete="off">${clDl()}
-    <label>Uraian temuan (opsional)</label><textarea id="mu" rows="4" placeholder="Boleh dikosongkan dan diisi nanti"></textarea>
-    <label>PIC (opsional)</label><input id="mp">
-    <label>Status</label><select id="ms"><option value="Terbuka">Open</option><option value="Ditutup">Close</option></select>
-    <label>Target perbaikan (opsional)</label><input id="md" type="date">`,
-  async()=>{const o={jadwal_id:MNJ,kategori:$('#mk').value,auditor:[...document.querySelectorAll('#mawrap .ma')].map(i=>i.value.trim()).filter(Boolean).join(', ')||null,klausul:$('#mc').value.trim()||null,uraian:$('#mu').value.trim()||UR0,pic:$('#mp').value.trim()||null,status:$('#ms').value,due:$('#md').value||null,dibuat_oleh:S.nama};
-    const r=await tmIns0(o);if(r.error)throw r.error;toast(NOAUD&&o.auditor?'Temuan tersimpan, tapi nama auditor belum bisa disimpan: kolom auditor belum ada di database':'Temuan ditambahkan');await mnLoad()},'Simpan')}
+function mnTemuan(pre){const ed=!!(pre&&pre.id);pre=pre||{};const mkm=modal(`<h2>${ed?'Ubah Temuan Manual':'Tambah Temuan Manual'}</h2><p>${ed?'Perubahan langsung terhitung di Ringkasan.':'Dicatat untuk jadwal yang dipilih dan langsung terhitung di Ringkasan.'}</p>
+    <label>Kategori</label><select id="mk">${[['Mayor','Mayor'],['Minor','Minor'],['OFI','OBS (Observasi)']].map(([v,l])=>`<option value="${v}"${v===(pre.kategori||'Minor')?' selected':''}>${l}</option>`).join('')}</select>
+    ${audFieldHtml(pre.auditor,'ma_')}
+    <label>Klausul (opsional)</label><input id="mc" list="mcl" placeholder="Pilih dari daftar atau ketik, mis. 7.5.3" autocomplete="off" value="${esc(pre.klausul||'')}">${clDl()}
+    <label>Uraian temuan (opsional)</label><textarea id="mu" rows="4" placeholder="Boleh dikosongkan dan diisi nanti">${esc(urT(pre))}</textarea>
+    <label>PIC (opsional)</label><input id="mp" value="${esc(pre.pic||'')}">
+    <label>Status</label><select id="ms"><option value="Terbuka"${pre.status!=='Ditutup'?' selected':''}>Open</option><option value="Ditutup"${pre.status==='Ditutup'?' selected':''}>Close</option></select>
+    <label>Target perbaikan (opsional)</label><input id="md" type="date" value="${esc(pre.due||'')}">`,
+  async()=>{const o={jadwal_id:MNJ,kategori:$('#mk').value,auditor:audFieldVal(mkm,'ma_'),klausul:$('#mc').value.trim()||null,uraian:$('#mu').value.trim()||UR0,pic:$('#mp').value.trim()||null,status:$('#ms').value,due:$('#md').value||null};
+    let r;if(ed){delete o.jadwal_id;r=await tmUpd(o,pre.id)}else{o.dibuat_oleh=S.nama;r=await tmIns0(o)}if(r.error)throw r.error;toast(NOAUD&&o.auditor?'Temuan tersimpan, tapi nama auditor belum bisa disimpan: kolom auditor belum ada di database':(ed?'Temuan diperbarui':'Temuan ditambahkan'));await mnLoad()},'Simpan');audFieldWire(mkm,'ma_')}
 
 // ---------- simpan ringkasan sebagai gambar (PNG) ----------
 function smShotWire(lv,Y){
@@ -760,12 +762,12 @@ function temuanForm(pre){pre=pre||{};let ft=pre.foto||null;const sc=DOCS.filter(
   const head=rf?'':`<label>Jenis ketidaksesuaian</label><select id="tk">${KAT.map(k=>`<option value="${k}"${k===pre.kategori?' selected':''}>${k==='OFI'?'OBS (Observasi)':k}</option>`).join('')}</select><label>Clause ISO</label><datalist id="tcl">${CLAUSES.map(c=>`<option value="${esc(c[0]+' \u2013 '+c[1])}">`).join('')}</datalist><input id="tc" list="tcl" autocomplete="off" placeholder="Mis. 7.5 &ndash; Pengendalian Informasi Terdokumentasi" value="${esc(pre.klausul||'')}">
   <label>Dokumen terkait (opsional)</label><select id="td"><option value="">- tidak ada -</option>${sc.map(d=>`<option value="${esc(d.id)}"${String(d.id)===String(pre.dokumen_id)?' selected':''}>${esc(d.kode)} &middot; ${esc(d.judul)}</option>`).join('')}</select>`;
   const mm=modal(`<h2>${ed?'Uraian Temuan':'Catat Temuan'}</h2><p>${where(J)}</p>${refBox}${head}
-  <label>Uraian temuan (essay): jelaskan temuan secara rinci</label><textarea id="tu" rows="6" placeholder="Mis. Prosedur Pengendalian Dokumen (KIM-PR-QAD-001 Rev.01) ; Point 4.12 i. ...">${esc(pre.uraian||'')}</textarea><label>Bukti objektif: kondisi yang ditemukan (opsional)</label><textarea id="tb" placeholder="Mis. Memo Revisi Dokumen (KIM-FM-QAD-012 Rev01) belum ada tanda tangan persetujuan ...">${esc(pre.bukti||'')}</textarea><label>PIC / auditee</label><input id="tp" value="${esc(pre.pic||'')}"><label>Foto bukti (opsional)</label><div id="tfw"></div>`,
+  <label>Uraian temuan (essay): jelaskan temuan secara rinci</label><textarea id="tu" rows="6" placeholder="Mis. Prosedur Pengendalian Dokumen (KIM-PR-QAD-001 Rev.01) ; Point 4.12 i. ...">${esc(pre.uraian||'')}</textarea><label>Bukti objektif: kondisi yang ditemukan (opsional)</label><textarea id="tb" placeholder="Mis. Memo Revisi Dokumen (KIM-FM-QAD-012 Rev01) belum ada tanda tangan persetujuan ...">${esc(pre.bukti||'')}</textarea>${audFieldHtml(pre.auditor!=null?pre.auditor:(String(J.auditor||'').includes(S.nama)?S.nama:''),'ta')}<label>PIC / auditee</label><input id="tp" value="${esc(pre.pic||'')}"><label>Foto bukti (opsional)</label><div id="tfw"></div>`,
   async()=>{const u=$('#tu').value.trim();if(u.length<5)throw new Error('Uraian temuan wajib diisi');
-    const v={uraian:u,bukti:$('#tb').value.trim()||null,pic:$('#tp').value.trim()||null};
+    const v={uraian:u,bukti:$('#tb').value.trim()||null,pic:$('#tp').value.trim()||null,auditor:audFieldVal(mm,'ta')};
     if(!rf){v.kategori=$('#tk').value;v.klausul=$('#tc').value.trim()||null;v.dokumen_id=$('#td').value||null}
     const r=ed?await tmUpd({...v,foto:ft||null},pre.id):await tmIns0({jadwal_id:J.id,foto:ft||undefined,...v,dibuat_oleh:S.nama});
-    if(r.error)throw r.error;toast(ed?'Uraian temuan disimpan':'Temuan dicatat');if(pre.cb)pre.cb();if(TAB==='tmn')findTab()},ed?'Simpan':'Catat');fotoMount(mm.querySelector('#tfw'),()=>ft,v=>{ft=v},false)}
+    if(r.error)throw r.error;toast(NOAUD&&v.auditor?'Tersimpan, tapi nama auditor belum bisa disimpan: kolom auditor belum ada di database':(ed?'Uraian temuan disimpan':'Temuan dicatat'));if(pre.cb)pre.cb();if(TAB==='tmn')findTab()},ed?'Simpan':'Catat');fotoMount(mm.querySelector('#tfw'),()=>ft,v=>{ft=v},false);audFieldWire(mm,'ta')}
 function tindakForm(t){const o=tlParse(t);
   modal(`<h2>Tindak Lanjut ${tnm(t)}</h2><p>${esc(urT(t))}</p><p><b>Diisi oleh auditee.</b> Isian ini otomatis masuk ke Laporan Temuan (kolom yang harus diisi auditee). Tanda tangan diisi manual setelah dicetak.</p>
   <label>Investigasi akar permasalahan</label><textarea id="fa">${esc(o.akar)}</textarea>
