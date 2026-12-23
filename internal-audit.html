@@ -250,9 +250,9 @@ const stL=s=>s==='Ditutup'?'Close':'Open';
 // uraian temuan (essay) diisi auditor di tab Temuan; selama belum diisi, kolom berisi penanda ini
 const UR0='(belum diuraikan)',urT=t=>(!t||t.uraian===UR0)?'':String(t.uraian||'');
 // tindak lanjut auditee: akar -> kolom akar, due -> tgl selesai perbaikan, sisanya dibungkus JSON di kolom tindakan (tanpa ubah tabel)
-const tlParse=t=>{const o={akar:t.akar||'',perb:'',cegah:'',tp:t.due||'',tc:''},s=String(t.tindakan||'');
-  if(s.startsWith('{"tl":1')){try{const j=JSON.parse(s);o.perb=j.perb||'';o.cegah=j.cegah||'';o.tc=j.tc||''}catch(e){o.perb=s}}else o.perb=s;return o};
-const tlPack=o=>(o.perb||o.cegah||o.tc)?JSON.stringify({tl:1,perb:o.perb||'',cegah:o.cegah||'',tc:o.tc||''}):null;
+const tlParse=t=>{const o={akar:t.akar||'',perb:'',cegah:'',tp:t.due||'',tc:'',dd:'',vn:'',vd:''},s=String(t.tindakan||'');
+  if(s.startsWith('{"tl":1')){try{const j=JSON.parse(s);o.perb=j.perb||'';o.cegah=j.cegah||'';o.tc=j.tc||'';o.dd=j.dd||'';o.vn=j.vn||'';o.vd=j.vd||''}catch(e){o.perb=s}}else o.perb=s;return o};
+const tlPack=o=>(o.perb||o.cegah||o.tc||o.dd||o.vn||o.vd)?JSON.stringify({tl:1,perb:o.perb||'',cegah:o.cegah||'',tc:o.tc||'',dd:o.dd||'',vn:o.vn||'',vd:o.vd||''}):null;
 const tlExtra=t=>{const o=tlParse(t);return{akar:o.akar,perb:o.perb,cegah:o.cegah,tp:o.tp,tc:o.tc}};
 const tlHtml=t=>{const o=tlParse(t);if(!(o.akar||o.perb||o.cegah))return'';
   return `<p class="m"><b>Investigasi akar permasalahan:</b> ${esc(o.akar||'-')}<br><b>Tindakan perbaikan:</b> ${esc(o.perb||'-')}${o.tp?' (selesai '+tgl(o.tp)+')':''}<br><b>Tindakan pencegahan:</b> ${esc(o.cegah||'-')}${o.tc?' (selesai '+tgl(o.tc)+')':''}</p>`};
@@ -492,7 +492,7 @@ async function sumView(){const lv=$('#lv');lv.innerHTML='<div class="empty">Memu
 
 // ---------- input manual data audit (khusus admin) ----------
 // audit yang dikerjakan manual: hasil checklist (C / NC / OBS) dan temuan dicatat di sini supaya ikut terhitung di tab Ringkasan
-let JY=String(new Date().getFullYear()),TY=JY,TOP=new Set(),TLG=[];
+let JY=String(new Date().getFullYear()),TY=JY,TOP=new Set(),TLG=[],LGY=JY,LGM='all',LGD='';
 let MNJ='',MNR=[],MNC=null,MNT=[],MNY='';
 const mnYrs=()=>[...new Set(JADS.map(j=>String(j.tanggal).slice(0,4)))].sort().reverse();
 const clNat=(a,b)=>String(a).localeCompare(String(b),undefined,{numeric:true});
@@ -601,7 +601,7 @@ const jcard=(j,adm)=>{const ra=isMe(j,'auditor_nik'),re=isMe(j,'auditee_nik');
 async function listView(){VIEW='list';armBack();if(!S||S.mode!=='kode')clearInterval(timer);await clFlush();J=null;TAB='dok';
   await loadPers();await loadGuide();
   const r=await sb.from('ia_jadwal').select('*').order('tanggal',{ascending:false});JADS=r.data||[];
-  const lk=!!S.nik,tb=[...(S.all?[['sum','Ringkasan']]:[]),['jd','Jadwal'],...((lk||S.all)?[['cl','Checklist'],['tm','Temuan']]:[]),...(!S.all?[['sum','Ringkasan']]:[]),...(S.admin?[['man','Input Manual']]:[])];
+  const lk=!!S.nik,tb=[...(S.all?[['sum','Ringkasan']]:[]),['jd','Jadwal'],...((lk||S.all)?[['cl','Checklist'],['tm','Temuan']]:[]),...(!S.all?[['sum','Ringkasan']]:[]),...(S.all?[['log','Audit Log']]:[]),...(S.admin?[['man','Input Manual']]:[])];
   if(!tb.some(x=>x[0]===VT))VT=tb[0][0];
   $('#app').innerHTML=hdr('Audit Internal')+`<main class="wrap">${guideCard()}<div class="tabs" style="margin:0 0 12px;flex-wrap:wrap">${tb.map(x=>`<button class="jb${x[0]===VT?' on':''}" data-v="${x[0]}">${x[1]}</button>`).join('')}</div><div class="box" id="lv"></div></main>`;bindHdr();guideWire();
   document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{VT=b.dataset.v;listView()});
@@ -639,6 +639,23 @@ async function listView(){VIEW='list';armBack();if(!S||S.mode!=='kode')clearInte
         return `<div class="row"><div style="flex:1;min-width:0"><b>${where(j)}</b>${j.urutan?' <span class="tag o">No. '+esc(j.urutan)+'</span>':''} <span class="tag o">${st}</span>${c&&c.header&&c.header.no?' <span class="tag o">'+esc(c.header.no)+'</span>':''}${isMe(j,'auditor_nik')?' <span class="tag o">Saya auditor</span>':''}${isMe(j,'auditee_nik')?' <span class="tag o">Saya auditee</span>':''}<br><span>${tgl(j.tanggal)} &middot; Auditor: ${esc(j.auditor||'-')}${j.auditee?' &middot; Auditee: '+esc(j.auditee):''}</span><br><span>${r.length} butir &middot; Mayor ${nm} &middot; Minor ${nn} &middot; OBS ${no}${c&&c.updated_by?' &middot; terakhir: '+esc(c.updated_by):''}</span></div><div class="bt"><button class="btn bs" data-cj="${j.id}">Buka</button></div></div>`}).join('')||'<div class="empty">Belum ada checklist.</div>';
       $('#cL').querySelectorAll('[data-cj]').forEach(b=>b.onclick=()=>{J=by(b.dataset.cj);TAB='cl';jadwalView()})};
     $('#cQ').oninput=e=>{fq=e.target.value;draw()};$('#cS').onchange=e=>{fs=e.target.value;draw()};scWire();draw()}
+  else if(VT==='log'){lv.innerHTML='<div class="empty">Memuat audit log...</div>';
+    const q=await sb.from('ia_temuan').select('*');if(q.error){lv.innerHTML='<div class="empty">Gagal memuat: '+esc(q.error.message)+'</div>';return}
+    const T=q.data||[],jm=new Map(JADS.map(j=>[j.id,j])),yl=[...new Set(JADS.map(j=>String(j.tanggal).slice(0,4)))].sort().reverse();
+    if(LGY!=='all'&&!yl.includes(LGY))LGY=yl[0]||'all';
+    const draw=()=>{const dpl=[...new Set(JADS.filter(j=>LGY==='all'||String(j.tanggal).slice(0,4)===LGY).map(lgDept))].filter(Boolean).sort();if(LGD&&!dpl.includes(LGD))LGD='';
+      const rows=logRows(T,jm,LGY,LGM,LGD),per=(LGM==='all'?'':BLNF[+LGM-1]+' ')+(LGY==='all'?'':LGY),open=rows.filter(r=>r.st==='Open').length,nodd=rows.filter(r=>!r.dd).length;
+      lv.innerHTML=`<div class="bh"><h3>Internal Audit Log <span class="m">${LOG_NO}</span></h3><div class="bt">${S.admin&&rows.length?'<button class="btn g bs" id="lgb">Atur Due Date &amp; Verifikasi</button>':''}<button class="btn bs" id="lgw"${rows.length?'':' disabled'}>Unduh Word</button></div></div>
+      <p class="inf" style="margin:0 0 10px">Isi log diambil otomatis dari temuan yang dicatat di aplikasi. Nomor urut dibuat berurutan sesuai tanggal audit.</p>
+      <div class="hr" style="gap:8px;flex-wrap:wrap;margin-bottom:10px"><select class="in" id="lgy" style="width:auto;margin:0"><option value="all">Semua tahun</option>${yl.map(y=>`<option${y===LGY?' selected':''}>${y}</option>`).join('')}</select><select class="in" id="lgm" style="width:auto;margin:0"><option value="all">Semua bulan</option>${BLNF.map((n,i)=>{const v=String(i+1).padStart(2,'0');return `<option value="${v}"${v===LGM?' selected':''}>${n}</option>`}).join('')}</select><select class="in" id="lgd" style="width:auto;margin:0"><option value="">Semua departemen</option>${dpl.map(x=>`<option${x===LGD?' selected':''}>${esc(x)}</option>`).join('')}</select></div>
+      <p class="inf" style="margin:0 0 8px"><b>${rows.length}</b> temuan &middot; Open ${open} &middot; Closed ${rows.length-open}${nodd?' &middot; <span style="color:#b45309">'+nodd+' belum ada due date</span>':''}</p>
+      ${rows.length?`<div class="sm-tw"><table class="sm-tb" style="min-width:1250px"><thead><tr><th rowspan="2">Departemen</th><th rowspan="2">No</th><th rowspan="2">Finding</th><th colspan="3" style="text-align:center">Status</th><th rowspan="2">Corrective Action</th><th rowspan="2">Due Date</th><th rowspan="2">Closed/Open</th><th colspan="2" style="text-align:center">Verified by Lead Auditor</th><th rowspan="2"></th></tr><tr><th>Major</th><th>Minor</th><th>Obs</th><th>Name</th><th>Date</th></tr></thead><tbody>${rows.map(r=>`<tr><td style="white-space:normal">${esc(r.dept)}</td><td>${r.no}</td><td style="white-space:normal;min-width:260px">${esc(r.find)}</td><td style="text-align:center">${r.kat==='Mayor'?'&#9679;':''}</td><td style="text-align:center">${r.kat==='Minor'?'&#9679;':''}</td><td style="text-align:center">${r.kat==='OFI'?'&#9679;':''}</td><td style="white-space:pre-line;min-width:220px">${esc(r.ca)}</td><td>${esc(r.dd)||'-'}</td><td>${r.st}</td><td>${esc(r.vn)||'-'}</td><td>${esc(r.vd)||'-'}</td><td><button class="btn g bs" data-lg="${r.t.id}" type="button">Ubah</button></td></tr>`).join('')}</tbody></table></div>`:'<div class="sm-empty">Belum ada temuan untuk periode ini.</div>'}`;
+      $('#lgy').onchange=e=>{LGY=e.target.value;draw()};$('#lgm').onchange=e=>{LGM=e.target.value;draw()};$('#lgd').onchange=e=>{LGD=e.target.value;draw()};
+      const rl=()=>listView();
+      lv.querySelectorAll('[data-lg]').forEach(b=>b.onclick=()=>tindakForm(T.find(t=>t.id===b.dataset.lg),rl));
+      const bb=$('#lgb');if(bb)bb.onclick=()=>bulkLogForm(rows.map(r=>r.t),rl,per+(LGD?' - '+LGD:''));
+      $('#lgw').onclick=async e=>{const b=e.currentTarget;b.disabled=true;try{toast('Membuat file Word...');await lib('https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js',()=>window.docx);dl(await logDocx(rows,per),LOG_NO+'_Internal_Audit_Log_'+(per||'Semua').replace(/\s+/g,'_')+'.docx')}catch(er){toast('Gagal: '+(er.message||er))}b.disabled=false}};
+    draw()}
   else if(VT==='tm'){let T=[],fq=TQ0,fk='',fst='';TQ0='';lv.innerHTML='<div class="empty">Memuat temuan...</div>';
     const base=sc==='me'?JADS.filter(mineOf):JADS;
     if(base.length){const q=sc==='me'?await sb.from('ia_temuan').select('*').in('jadwal_id',base.map(j=>j.id)):await sb.from('ia_temuan').select('*');T=q.data||[]}
@@ -745,13 +762,14 @@ async function findTab(){const ct=$('#ct');ct.innerHTML='<div class="empty">Memu
   let clr=[];if(CL&&CL.jid===J.id)clr=CL.rows||[];else{try{const q=await sb.from('ia_checklist').select('butir').eq('jadwal_id',J.id).maybeSingle();clr=(q.data&&q.data.butir)||[]}catch(e){}}
   const refOf=t=>{const r=clr.find(x=>x.tid===t.id);return r?{doc:r.doc||'',q:r.q||'',n:r.note||'',kl:clKl(r),f:r.f}:null};
   const refHtml=t=>{const r=refOf(t);return r?`<div class="note" style="margin:6px 0;font-size:12px"><b>Acuan checklist</b>${r.doc?'<br>Dokumen: '+esc(r.doc):''}${r.q?'<br>Butir diperiksa: '+esc(r.q):''}${r.n?'<br>Keterangan auditor: '+esc(r.n):''}${r.kl?'<br>Clause: '+esc(r.kl):''}</div>`:''};
-  ct.innerHTML=`<div class="bh"><h3>Temuan (${FIND.length})</h3><div class="bt">${FIND.length?'<button class="btn g bs" id="up">Layar Penuh &amp; Cetak</button><button class="btn g bs" id="ua">Unduh Laporan</button>':''}<button class="btn bs" id="nt">+ Catat Temuan</button></div></div>`+(FIND.map((t,ix)=>`<div class="tm"><button class="fsb" data-pv="${t.id}" type="button" title="Layar penuh" aria-label="Layar penuh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button><div class="h">${tHd(t,ix)}<span class="tag k-${esc(t.kategori)}">${esc(katL(t.kategori))}</span><span class="tag o">${esc(stL(t.status))}</span>${t.klausul?`<span class="m">Klausul ${esc(t.klausul)}</span>`:''}${t.dokumen_id?`<span class="m">&middot; ${dk(t.dokumen_id)}</span>`:''}</div>${refHtml(t)}${urT(t)?`<p>${esc(urT(t))}</p>`:'<p class="m"><i>Uraian temuan belum diisi auditor.</i></p>'}${t.bukti?`<p class="m"><b>Bukti:</b> ${esc(t.bukti)}</p>`:''}${t.foto?`<img class="fimg" src="${esc(t.foto)}" alt="foto bukti">`:''}<p class="m">PIC: ${esc(t.pic||'-')} &middot; dicatat ${esc(t.dibuat_oleh||'-')}</p>${tlHtml(t)}<div class="hr"><button class="btn bs" data-u="${t.id}">${urT(t)?'Ubah Uraian':'Isi Uraian'}</button><button class="btn g bs" data-r="${t.id}">Unduh Laporan</button>${S.mode==='email'?`<button class="btn g bs" data-f="${t.id}">Tindak Lanjut</button>${S.admin?`<button class="btn r bs" data-d="${t.id}">Hapus</button>`:''}`:''}</div></div>`).join('')||'<div class="empty">Belum ada temuan untuk audit ini.</div>');
+  ct.innerHTML=`<div class="bh"><h3>Temuan (${FIND.length})</h3><div class="bt">${FIND.length?'<button class="btn g bs" id="up">Layar Penuh &amp; Cetak</button><button class="btn g bs" id="ua">Unduh Laporan</button>'+(S.admin?'<button class="btn g bs" id="bdd0">Atur Due Date</button>':''):''}<button class="btn bs" id="nt">+ Catat Temuan</button></div></div>`+(FIND.map((t,ix)=>`<div class="tm"><button class="fsb" data-pv="${t.id}" type="button" title="Layar penuh" aria-label="Layar penuh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button><div class="h">${tHd(t,ix)}<span class="tag k-${esc(t.kategori)}">${esc(katL(t.kategori))}</span><span class="tag o">${esc(stL(t.status))}</span>${t.klausul?`<span class="m">Klausul ${esc(t.klausul)}</span>`:''}${t.dokumen_id?`<span class="m">&middot; ${dk(t.dokumen_id)}</span>`:''}</div>${refHtml(t)}${urT(t)?`<p>${esc(urT(t))}</p>`:'<p class="m"><i>Uraian temuan belum diisi auditor.</i></p>'}${t.bukti?`<p class="m"><b>Bukti:</b> ${esc(t.bukti)}</p>`:''}${t.foto?`<img class="fimg" src="${esc(t.foto)}" alt="foto bukti">`:''}<p class="m">PIC: ${esc(t.pic||'-')} &middot; dicatat ${esc(t.dibuat_oleh||'-')}</p>${tlHtml(t)}<div class="hr"><button class="btn bs" data-u="${t.id}">${urT(t)?'Ubah Uraian':'Isi Uraian'}</button><button class="btn g bs" data-r="${t.id}">Unduh Laporan</button>${S.mode==='email'?`<button class="btn g bs" data-f="${t.id}">Tindak Lanjut</button>${S.admin?`<button class="btn r bs" data-d="${t.id}">Hapus</button>`:''}`:''}</div></div>`).join('')||'<div class="empty">Belum ada temuan untuk audit ini.</div>');
   $('#nt').onclick=()=>temuanForm();
   const lapItems=ids=>FIND.map((t,i)=>({auditor:t.auditor||'',nomor:RO+i+1,kategori:t.kategori,uraian:urT(t),bukti:t.bukti,foto:t.foto||null,klausul:t.klausul,pic:t.pic,ke:i+1,dari:FIND.length,...tlExtra(t)})).filter(x=>!ids||ids.includes(FIND[x.ke-1].id));
   const lapBase=()=>({area:areaOf(J),tgl:J.tanggal,auditee:J.auditee||'',auditor:J.auditor||S.nama,lingkup:J.ruang_lingkup||'',waktu:J.waktu||''});
   const lapT=ids=>laporanForm(lapItems(ids),lapBase());
   const ua=$('#ua');if(ua)ua.onclick=()=>lapT();
   const up=$('#up');if(up)up.onclick=()=>rptView(lapItems(),lapBase(),'Laporan Temuan');
+  const bd0=$('#bdd0');if(bd0)bd0.onclick=()=>bulkLogForm(FIND,()=>findTab(),where(J).replace(/&rsaquo;/g,'>'));
   document.querySelectorAll('[data-pv]').forEach(b=>b.onclick=()=>{const t=FIND.find(x=>x.id===b.dataset.pv);rptView(lapItems([b.dataset.pv]),lapBase(),tnm(t))});
   document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>lapT([b.dataset.r]));
   document.querySelectorAll('[data-u]').forEach(b=>b.onclick=()=>{const t=FIND.find(x=>x.id===b.dataset.u);temuanForm({...t,uraian:urT(t)||(refOf(t)||{}).n||'',id:t.id,ref:refOf(t)})});
@@ -766,18 +784,69 @@ function temuanForm(pre){pre=pre||{};let ft=pre.foto||null;const sc=DOCS.filter(
   async()=>{const u=$('#tu').value.trim();if(u.length<5)throw new Error('Uraian temuan wajib diisi');
     const v={uraian:u,bukti:$('#tb').value.trim()||null,pic:$('#tp').value.trim()||null,auditor:audFieldVal(mm,'ta')};
     if(!rf){v.kategori=$('#tk').value;v.klausul=$('#tc').value.trim()||null;v.dokumen_id=$('#td').value||null}
-    const r=ed?await tmUpd({...v,foto:ft||null},pre.id):await tmIns0({jadwal_id:J.id,foto:ft||undefined,...v,dibuat_oleh:S.nama});
+    const r=ed?await tmUpd({...v,foto:ft||null},pre.id):await tmIns0({jadwal_id:J.id,foto:ft||undefined,...v,tindakan:(()=>{const p=(FIND||[]).map(tlParse).find(x=>x.dd);return p?tlPack({dd:p.dd,vn:p.vn}):undefined})(),dibuat_oleh:S.nama});
     if(r.error)throw r.error;toast(NOAUD&&v.auditor?'Tersimpan, tapi nama auditor belum bisa disimpan: kolom auditor belum ada di database':(ed?'Uraian temuan disimpan':'Temuan dicatat'));if(pre.cb)pre.cb();if(TAB==='tmn')findTab()},ed?'Simpan':'Catat');fotoMount(mm.querySelector('#tfw'),()=>ft,v=>{ft=v},false);audFieldWire(mm,'ta')}
-function tindakForm(t){const o=tlParse(t);
+const leadNames=()=>{const a=[...new Set(PERS.filter(p=>p.aktif!==false&&gOf(p).includes('lead')).map(p=>String(p.nama||'').trim()).filter(Boolean))].sort((x,y)=>x.localeCompare(y));return a.length?a:audNames()};
+const leadDl=id=>`<datalist id="${id}">${leadNames().map(n=>`<option value="${esc(n)}"></option>`).join('')}</datalist>`;
+function tindakForm(t,cb){const o=tlParse(t),sib=(typeof FIND!=='undefined'&&FIND||[]).filter(x=>x.jadwal_id===t.jadwal_id&&x.id!==t.id).map(x=>tlParse(x).dd).find(Boolean)||'',dd0=o.dd||sib,ld=leadNames()[0]||'',dis=S.admin?'':' disabled';
   modal(`<h2>Tindak Lanjut ${tnm(t)}</h2><p>${esc(urT(t))}</p><p><b>Diisi oleh auditee.</b> Isian ini otomatis masuk ke Laporan Temuan (kolom yang harus diisi auditee). Tanda tangan diisi manual setelah dicetak.</p>
   <label>Investigasi akar permasalahan</label><textarea id="fa">${esc(o.akar)}</textarea>
   <label>Tindakan perbaikan</label><textarea id="fb">${esc(o.perb)}</textarea><label>Tanggal penyelesaian perbaikan</label><input id="fbd" type="date" value="${esc(o.tp)}">
   <label>Tindakan pencegahan</label><textarea id="fc">${esc(o.cegah)}</textarea><label>Tanggal penyelesaian pencegahan</label><input id="fcd" type="date" value="${esc(o.tc)}">
-  <label>Status${S.admin?'':' (penutupan oleh admin)'}</label><select id="fs">${STAT.map(x=>`<option value="${x}"${(x==='Ditutup')===(t.status==='Ditutup')?' selected':''}${x==='Ditutup'&&!S.admin?' disabled':''}>${stL(x)}</option>`).join('')}</select>`,
-  async()=>{const r=await sb.from('ia_temuan').update({akar:$('#fa').value.trim()||null,tindakan:tlPack({perb:$('#fb').value.trim(),cegah:$('#fc').value.trim(),tc:$('#fcd').value}),due:$('#fbd').value||null,status:$('#fs').value}).eq('id',t.id);if(r.error)throw r.error;toast('Tindak lanjut disimpan');findTab()},'Simpan')}
+  <label>Status${S.admin?'':' (penutupan oleh admin)'}</label><select id="fs">${STAT.map(x=>`<option value="${x}"${(x==='Ditutup')===(t.status==='Ditutup')?' selected':''}${x==='Ditutup'&&!S.admin?' disabled':''}>${stL(x)}</option>`).join('')}</select>
+  <div class="note" style="margin:12px 0 0"><b>Internal Audit Log (KIM-FM-QAD-020)</b>${S.admin?'':' &middot; diisi admin / lead auditor'}</div>
+  <label>Due date audit log</label><input id="fdd" type="date" value="${esc(dd0)}"${dis}>
+  <label>Diverifikasi oleh (lead auditor)</label><input id="fvn" list="fvnl" autocomplete="off" placeholder="Pilih dari daftar lead auditor atau ketik nama" value="${esc(o.vn||ld)}"${dis}>${leadDl('fvnl')}
+  <label>Tanggal verifikasi lead auditor</label><input id="fvd" type="date" value="${esc(o.vd)}"${dis}>`,
+  async()=>{const vd=$('#fvd').value,vnv=$('#fvn').value.trim(),vn=(vd||o.vn||vnv!==ld)?vnv:'';
+    const r=await sb.from('ia_temuan').update({akar:$('#fa').value.trim()||null,tindakan:tlPack({perb:$('#fb').value.trim(),cegah:$('#fc').value.trim(),tc:$('#fcd').value,dd:$('#fdd').value,vn,vd}),due:$('#fbd').value||null,status:$('#fs').value}).eq('id',t.id);if(r.error)throw r.error;toast('Tindak lanjut disimpan');if(cb)cb();else findTab()},'Simpan')}
+
+// atur due date / lead auditor sekaligus untuk banyak temuan
+function bulkLogForm(items,cb,ket){const ps=items.map(t=>tlParse(t)),cm=k=>{const v=[...new Set(ps.map(p=>p[k]).filter(Boolean))];return v.length===1?v[0]:''};
+  modal(`<h2>Atur Due Date &amp; Verifikasi</h2><p>Berlaku untuk <b>${items.length} temuan</b>${ket?' ('+esc(ket)+')':''}. Cukup diisi sekali, tidak perlu mengubah satu per satu. Kolom yang dikosongkan tidak diubah.</p>
+  <label>Due date audit log</label><input id="bdd" type="date" value="${esc(cm('dd'))}">
+  <label>Diverifikasi oleh (lead auditor)</label><input id="bvn" list="bvnl" autocomplete="off" placeholder="Pilih dari daftar lead auditor atau ketik nama" value="${esc(cm('vn')||leadNames()[0]||'')}">${leadDl('bvnl')}
+  <label>Tanggal verifikasi lead auditor (opsional)</label><input id="bvd" type="date" value="${esc(cm('vd'))}">
+  <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="bko" style="width:auto;margin:0"> Hanya isi yang masih kosong</label>`,
+  async()=>{const dd=$('#bdd').value,vn=$('#bvn').value.trim(),vd=$('#bvd').value,ko=$('#bko').checked;if(!dd&&!vn&&!vd)throw new Error('Isi minimal satu kolom');
+    let bad=null;await Promise.all(items.map(async t=>{const o=tlParse(t);
+      if(dd&&(!ko||!o.dd))o.dd=dd;if(vn&&(!ko||!o.vn))o.vn=vn;if(vd&&(!ko||!o.vd))o.vd=vd;
+      const r=await sb.from('ia_temuan').update({tindakan:tlPack(o)}).eq('id',t.id);if(r.error)bad=r.error}));
+    if(bad)throw bad;toast('Diterapkan ke '+items.length+' temuan');if(cb)cb()},'Terapkan')}
 
 
 
+
+
+
+// ---------- Internal Audit Log (KIM-FM-QAD-020) ----------
+const LOG_NO='KIM-FM-QAD-020',BLN=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'],BLNF=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+const lgTgl=d=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(d||''));return m?m[3]+'-'+BLN[+m[2]-1]+'-'+m[1]:''};
+const lgDept=j=>j?String(j.dept||'')+(j.bagian?' '+j.bagian:''):'';
+function logRows(T,jm,y,m,d){
+  const rs=(T||[]).map(t=>({t,j:jm.get(t.jadwal_id)})).filter(x=>x.j&&(y==='all'||String(x.j.tanggal).slice(0,4)===y)&&(m==='all'||String(x.j.tanggal).slice(5,7)===m)&&(!d||lgDept(x.j)===d));
+  rs.sort((a,b)=>String(a.j.tanggal).localeCompare(String(b.j.tanggal))||lgDept(a.j).localeCompare(lgDept(b.j))||(a.t.nomor||0)-(b.t.nomor||0));
+  return rs.map((x,i)=>{const o=tlParse(x.t);return{t:x.t,dept:lgDept(x.j),no:String(i+1).padStart(3,'0'),find:urT(x.t),kat:x.t.kategori,ca:[o.perb,o.cegah?'Pencegahan: '+o.cegah:''].filter(Boolean).join('\n'),dd:lgTgl(o.dd),st:x.t.status==='Ditutup'?'Closed':'Open',vn:o.vn,vd:lgTgl(o.vd)}})}
+async function logDocx(rows,per){
+  const D=docx,{Document,Packer,Paragraph,TextRun,Table,TableRow,TableCell,ImageRun,Header,Footer,AlignmentType,WidthType,BorderStyle,VerticalAlign,PageNumber,TabStopType,PageOrientation}=D;
+  const F='Tahoma',ln={style:BorderStyle.SINGLE,size:4,color:'000000'},bd={top:ln,bottom:ln,left:ln,right:ln},CW=[1838,684,3827,803,835,848,3609,1276,943,1184,1128],TW=CW.reduce((a,b)=>a+b,0);
+  const R=(t,o={})=>new TextRun({text:t,font:F,size:20,...o});
+  const P=(t,o={},ro={})=>new Paragraph({spacing:{before:0,after:0},alignment:o.al,children:[R(t,ro)]});
+  const C=(w,ch,o={})=>new TableCell({width:{size:w,type:WidthType.DXA},borders:bd,verticalAlign:VerticalAlign.CENTER,columnSpan:o.span,rowSpan:o.rs,margins:{top:40,bottom:40,left:80,right:80},children:ch});
+  const H=(w,t,o={})=>C(w,[P(t,{al:AlignmentType.CENTER},{bold:true})],o);
+  const ml=(t,al)=>String(t||'').split('\n').map(x=>P(x,{al}));
+  const hdr=[new TableRow({tableHeader:true,children:[H(CW[0],'Departemen',{rs:2}),H(CW[1],'No',{rs:2}),H(CW[2],'Finding',{rs:2}),H(CW[3]+CW[4]+CW[5],'Status',{span:3}),H(CW[6],'Corective Action',{rs:2}),H(CW[7],'Due Date',{rs:2}),H(CW[8],'Closed/Open',{rs:2}),H(CW[9]+CW[10],'Verified by Lead Auditor',{span:2})]}),
+    new TableRow({tableHeader:true,children:[H(CW[3],'Major'),H(CW[4],'Minor'),H(CW[5],'Obs'),H(CW[9],'Name'),H(CW[10],'Date')]})];
+  const dot=(k,v)=>k===v?'\u25CF':'';
+  const body=rows.map(r=>new TableRow({cantSplit:true,children:[C(CW[0],ml(r.dept)),C(CW[1],ml(r.no,AlignmentType.CENTER)),C(CW[2],ml(r.find,AlignmentType.JUSTIFIED)),C(CW[3],ml(dot('Mayor',r.kat),AlignmentType.CENTER)),C(CW[4],ml(dot('Minor',r.kat),AlignmentType.CENTER)),C(CW[5],ml(dot('OFI',r.kat),AlignmentType.CENTER)),C(CW[6],ml(r.ca)),C(CW[7],ml(r.dd,AlignmentType.CENTER)),C(CW[8],ml(r.st,AlignmentType.CENTER)),C(CW[9],ml(r.vn,AlignmentType.CENTER)),C(CW[10],ml(r.vd,AlignmentType.CENTER))]}));
+  const hdImg=RPT_B64(RPT_IMG.hdr),NO={style:BorderStyle.NONE,size:0,color:'FFFFFF'};
+  const header=new Header({children:[new Table({width:{size:TW,type:WidthType.DXA},columnWidths:[7000,TW-7000],rows:[new TableRow({children:[
+    new TableCell({width:{size:7000,type:WidthType.DXA},borders:bd,verticalAlign:VerticalAlign.CENTER,margins:{top:40,bottom:40,left:100,right:100},children:[new Paragraph({children:[new ImageRun({type:'png',data:hdImg,transformation:{width:284,height:42}})]})]}),
+    new TableCell({width:{size:TW-7000,type:WidthType.DXA},borders:bd,verticalAlign:VerticalAlign.CENTER,margins:{top:40,bottom:40,left:100,right:100},children:[P('FORMULIR DOKUMEN LEVEL I',{al:AlignmentType.CENTER},{size:16}),P('INTERNAL AUDIT LOG',{al:AlignmentType.CENTER},{bold:true,size:28})]})]})]}),new Paragraph({spacing:{before:0,after:80},children:[]})]});
+  const tab=[{type:TabStopType.LEFT,position:3600},{type:TabStopType.LEFT,position:7400},{type:TabStopType.RIGHT,position:TW}];
+  const footer=new Footer({children:[new Paragraph({tabStops:tab,border:{top:ln},children:[R('No. Dokumen : '+LOG_NO,{size:18}),R('\tRevisi : ',{size:18}),R('\tTgl. Berlaku : 02/03/2015',{size:18}),R('\tHalaman : ',{size:18}),new TextRun({children:[PageNumber.CURRENT],font:F,size:18}),R(' dari ',{size:18}),new TextRun({children:[PageNumber.TOTAL_PAGES],font:F,size:18})]})]});
+  const doc=new Document({creator:'Internal Audit',title:'Internal Audit Log '+per,styles:{default:{document:{run:{font:F,size:20}}}},sections:[{properties:{page:{size:{width:12240,height:18720,orientation:PageOrientation.LANDSCAPE},margin:{top:1300,right:1440,bottom:907,left:1440,header:500,footer:500}}},headers:{default:header},footers:{default:footer},children:[new Table({width:{size:TW,type:WidthType.DXA},columnWidths:CW,rows:[...hdr,...body]})]}]});
+  return Packer.toBlob(doc)}
 
 // ---------- checklist audit (KIM-FM-QAD-018) ----------
 function fotoCompress(cv){let c=cv,q=.82;
