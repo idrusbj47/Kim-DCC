@@ -424,6 +424,7 @@ async function sumView(){const lv=$('#lv');lv.innerHTML='<div class="empty">Memu
     if(!ok){const [t,c]=await Promise.all([sb.from('ia_temuan').select('*'),sb.from('ia_checklist').select('jadwal_id,butir,final')]);if(t.error)err=t.error.message;T=t.data||[];C=c.data||[]}
   }catch(e){err=e.message||String(e)}
   if(err){lv.innerHTML='<div class="empty">Gagal memuat ringkasan: '+esc(err)+'</div>';return}
+  let NH=[],nhOff=false;try{const q=await sb.from('ia_nihil').select('jadwal_id,auditor');if(q.error)nhOff=true;else NH=q.data||[]}catch(e){nhOff=true}
   const am=new Map();(JADS||[]).forEach(j=>{if(j.auditor)am.set(j.id,j.auditor)});const ae=new Map();(JADS||[]).forEach(j=>{if(j.auditee)ae.set(j.id,j.auditee)});
   if(SJ.some(j=>(!j.auditor&&!am.has(j.id))||(!j.auditee&&!ae.has(j.id)))){try{const q=await sb.from('ia_jadwal').select('id,auditor,auditee');(q.data||[]).forEach(j=>{if(j.auditor)am.set(j.id,j.auditor);if(j.auditee)ae.set(j.id,j.auditee)})}catch(e){}}
   SJ=SJ.map(j=>({...j,auditor:j.auditor||am.get(j.id)||'',auditee:j.auditee||ae.get(j.id)||''}));
@@ -448,12 +449,13 @@ async function sumView(){const lv=$('#lv');lv.innerHTML='<div class="empty">Memu
     const pbar=(c,t)=>{if(!t)return '<span style="color:var(--mut)">-</span>';const v=pc(c,t),col=v>=100?'#0a7a4b':v>=50?'#e8890c':'#c2255c';return `<span class="sm-pc"><span class="sm-tr"><u style="width:${v}%;background:${col}"></u></span><b style="color:${col}">${v}%</b></span>`};
     // auditor yang sudah mengumpulkan: ada temuan, atau checklist sudah final
     const finId=new Set(cc.filter(x=>x.final).map(x=>x.jadwal_id)),am2={},semua=new Set(),nmz=x=>String(x||'').trim()||'(nama belum tersedia)';
-    js.forEach(j=>{const ns=String(j.auditor||'').split(',').map(v=>v.trim()).filter(Boolean);(ns.length?ns:['']).forEach(v=>{const n=nmz(v);semua.add(n);if(finId.has(j.id))am2[n]=am2[n]||{Mayor:0,Minor:0,OFI:0,t:0}})});
+    js.forEach(j=>{const ns=String(j.auditor||'').split(',').map(v=>v.trim()).filter(Boolean);(ns.length?ns:['']).forEach(v=>{const n=nmz(v);semua.add(n);if(finId.has(j.id)&&ns.length<=1)am2[n]=am2[n]||{Mayor:0,Minor:0,OFI:0,t:0}})});
     tt.forEach(x=>{const j=jm.get(x.jadwal_id),ns=String(x.auditor||(j&&j.auditor)||'').split(',').map(v=>v.trim()).filter(Boolean);(ns.length?ns:['']).forEach(v=>{const n=nmz(v);semua.add(n);const d=am2[n]=am2[n]||{Mayor:0,Minor:0,OFI:0,t:0};d.t++;if(d[x.kategori]!=null)d[x.kategori]++})});
+    const nihSet=new Set();NH.forEach(r=>{if(!ids.has(r.jadwal_id))return;const n=nmz(r.auditor);nihSet.add(n);semua.add(n);am2[n]=am2[n]||{Mayor:0,Minor:0,OFI:0,t:0}});
     const al=Object.entries(am2).sort((a,b)=>a[0].localeCompare(b[0])),asum=k=>al.reduce((r,x)=>r+x[1][k],0);
     const bl=[...semua].filter(n=>!am2[n]).sort((a,b)=>a.localeCompare(b));
     const finCb=(n,on)=>(S&&S.admin&&n.charAt(0)!=='(')?`<label data-nofoto style="display:block;font-size:11px;font-weight:700;color:#0a7a4b;margin-top:3px;cursor:pointer"><input type="checkbox" data-fin="${esc(n)}"${on?' checked':''} style="width:auto;margin:0 5px 0 0;vertical-align:middle">Final (nihil temuan)</label>`:'';
-    const audCard=`<div class="sm-c"><h4 id="smaudh" data-t1="Status Pengumpulan Auditor" data-t2="Auditor yang Sudah Mengumpulkan">Status Pengumpulan Auditor</h4><p>${al.length} dari ${semua.size} auditor sudah mengumpulkan${bl.length?' &middot; <b style="color:#c2255c">'+bl.length+' belum</b>':''}</p>${(al.length||bl.length)?`<div class="sm-tw"><table class="sm-tb sm-aud" style="min-width:0;width:100%"><thead><tr><th>Auditor</th><th>Mayor</th><th>Minor</th><th>OBS</th><th>Total</th></tr></thead><tbody>${al.map(([n,d])=>`<tr${n.charAt(0)==='('?'':` data-aq="${esc(n)}" style="cursor:pointer" title="Lihat temuan auditor ini"`}><td style="white-space:normal">${esc(n)}${d.t===0?finCb(n,true):''}</td><td class="c-m">${d.Mayor}</td><td class="c-n">${d.Minor}</td><td class="c-o">${d.OFI}</td><td><b>${d.t}</b></td></tr>`).join('')}${bl.map(n=>`<tr data-belum="1" style="background:#fff5f8"><td style="white-space:normal">${esc(n)}${finCb(n,false)}</td><td colspan="4" style="color:#c2255c;font-weight:800;font-size:12px">Belum mengumpulkan</td></tr>`).join('')}</tbody><tfoot><tr><td>Total temuan</td><td>${nk('Mayor')}</td><td>${nk('Minor')}</td><td>${nk('OFI')}</td><td>${tt.length}</td></tr></tfoot></table></div>${S&&S.admin?'<p class="inf" data-nofoto style="margin:8px 0 0;font-size:11.5px">Auditor yang tidak punya temuan: centang <b>Final (nihil temuan)</b> agar tidak lagi tertulis belum.</p>':''}`:'<div class="sm-empty">Belum ada data auditor.</div>'}</div>`;
+    const audCard=`<div class="sm-c"><h4 id="smaudh" data-t1="Status Pengumpulan Auditor" data-t2="Auditor yang Sudah Mengumpulkan">Status Pengumpulan Auditor</h4><p>${al.length} dari ${semua.size} auditor sudah mengumpulkan${bl.length?' &middot; <b style="color:#c2255c">'+bl.length+' belum</b>':''}</p>${(al.length||bl.length)?`<div class="sm-tw"><table class="sm-tb sm-aud" style="min-width:0;width:100%"><thead><tr><th>Auditor</th><th>Mayor</th><th>Minor</th><th>OBS</th><th>Total</th></tr></thead><tbody>${al.map(([n,d])=>`<tr${n.charAt(0)==='('?'':` data-aq="${esc(n)}" style="cursor:pointer" title="Lihat temuan auditor ini"`}><td style="white-space:normal">${esc(n)}${nihSet.has(n)?finCb(n,true):''}</td><td class="c-m">${d.Mayor}</td><td class="c-n">${d.Minor}</td><td class="c-o">${d.OFI}</td><td><b>${d.t}</b></td></tr>`).join('')}${bl.map(n=>`<tr data-belum="1" style="background:#fff5f8"><td style="white-space:normal">${esc(n)}${finCb(n,false)}</td><td colspan="4" style="color:#c2255c;font-weight:800;font-size:12px">Belum mengumpulkan</td></tr>`).join('')}</tbody><tfoot><tr><td>Total temuan</td><td>${nk('Mayor')}</td><td>${nk('Minor')}</td><td>${nk('OFI')}</td><td>${tt.length}</td></tr></tfoot></table></div>${S&&S.admin?'<p class="inf" data-nofoto style="margin:8px 0 0;font-size:11.5px">Auditor yang tidak punya temuan: centang <b>Final (nihil temuan)</b> agar tidak lagi tertulis belum.</p>':''}`:'<div class="sm-empty">Belum ada data auditor.</div>'}</div>`;
     // klausul
     const km={};tt.forEach(x=>{const m=String(x.klausul||'').trim().match(/^\d+(?:\.\d+)*/),k=m?m[0]:'Lainnya';km[k]=(km[k]||0)+1});
     const kl=Object.entries(km).sort((a,b)=>b[1]-a[1]).slice(0,6),kmx=Math.max(1,...kl.map(x=>x[1]));
@@ -487,20 +489,17 @@ async function sumView(){const lv=$('#lv');lv.innerHTML='<div class="empty">Memu
     lv.querySelectorAll('[data-y]').forEach(b=>b.onclick=()=>{SUMY=b.dataset.y;draw()});
     lv.querySelectorAll('[data-aq]').forEach(r=>r.onclick=()=>{TQ0=r.dataset.aq;TY=SUMY;SC='all';TR='all';VT='tm';listView()});
     lv.querySelectorAll('[data-fin]').forEach(x=>{x.onclick=e=>e.stopPropagation();x.onchange=async()=>{
-      const n=x.dataset.fin,want=x.checked,hasT=new Set(tt.map(q=>q.jadwal_id)),mine=js.filter(j=>String(j.auditor||'').split(',').map(v=>v.trim()).includes(n));
-      const target=want?mine.filter(j=>!finId.has(j.id)):mine.filter(j=>finId.has(j.id)&&!hasT.has(j.id));
+      const n=x.dataset.fin,want=x.checked;
+      if(nhOff){x.checked=!want;return toast('Tabel ia_nihil belum dibuat. Jalankan ia_nihil.sql di Supabase')}
+      const mine=js.filter(j=>String(j.auditor||'').split(',').map(v=>v.trim()).includes(n)),
+        hasMine=j=>tt.some(q=>q.jadwal_id===j.id&&String(q.auditor||j.auditor||'').split(',').map(v=>v.trim()).includes(n)),
+        target=want?mine.filter(j=>!hasMine(j)):mine;
       if(!target.length){x.checked=!want;return toast('Tidak ada jadwal yang perlu diubah')}
       x.disabled=true;
       try{
-        if(!want&&!await secure('Batalkan status final (nihil temuan) untuk '+n+'?')){x.checked=true;x.disabled=false;return}
-        const ids=target.map(j=>j.id),ex=await sb.from('ia_checklist').select('jadwal_id').in('jadwal_id',ids);if(ex.error)throw ex.error;
-        const have=new Set((ex.data||[]).map(r=>r.jadwal_id)),now=new Date().toISOString();
-        for(const j of target){let r;
-          if(have.has(j.id))r=await sb.from('ia_checklist').update({final:want,updated_by:S.nama,updated_at:now}).eq('jadwal_id',j.id);
-          else if(want){const dp=[j.dept,j.bagian].filter(Boolean).join(' > ');
-            r=await sb.from('ia_checklist').insert({jadwal_id:j.id,header:{tgl:j.tanggal||'',no:'',dept:dp,auditor:j.auditor||'',auditee:j.auditee||'',dept2:dp},butir:[],sig_auditee:null,sig_auditor:null,final:true,updated_by:S.nama,updated_at:now})}
-          if(r&&r.error)throw r.error}
-        toast(want?n+' ditandai final (nihil temuan)':'Status final dibatalkan');sumView()
+        const ids2=target.map(j=>j.id),r=want?await sb.from('ia_nihil').upsert(ids2.map(id=>({jadwal_id:id,auditor:n,dibuat_oleh:S.nama})),{onConflict:'jadwal_id,auditor'}):await sb.from('ia_nihil').delete().eq('auditor',n).in('jadwal_id',ids2);
+        if(r.error)throw r.error;
+        toast(want?n+': nihil temuan dicatat':'Nihil temuan '+n+' dibatalkan');sumView()
       }catch(e){toast('Gagal: '+(e.message||e));x.disabled=false;x.checked=!want}}});
     smShotWire(lv,Y)
     lv.querySelectorAll('[data-sj]').forEach(b=>b.onclick=()=>{J=JADS.find(j=>j.id===b.dataset.sj);if(J){TAB='tmn';jadwalView()}})};
@@ -511,7 +510,7 @@ async function sumView(){const lv=$('#lv');lv.innerHTML='<div class="empty">Memu
 // ---------- input manual data audit (khusus admin) ----------
 // audit yang dikerjakan manual: hasil checklist (C / NC / OBS) dan temuan dicatat di sini supaya ikut terhitung di tab Ringkasan
 let JY=String(new Date().getFullYear()),TY=JY,TOP=new Set(),TLG=[],LGY=JY,LGM='all',LGD='';
-let MNJ='',MNR=[],MNC=null,MNT=[],MNY='';
+let MNJ='',MNR=[],MNC=null,MNT=[],MNY='',MNN=[],NIHOFF=false;
 const mnYrs=()=>[...new Set(JADS.map(j=>String(j.tanggal).slice(0,4)))].sort().reverse();
 const clNat=(a,b)=>String(a).localeCompare(String(b),undefined,{numeric:true});
 const clDl=()=>'<datalist id="mcl">'+[...CLAUSES].sort((a,b)=>clNat(a[0],b[0])).map(c=>`<option value="${esc(c[0]+' '+c[1])}"></option>`).join('')+'</datalist>';
@@ -537,7 +536,8 @@ async function manView(){const lv=$('#lv');
   if(MNJ)mnLoad()}
 async function mnLoad(){const b=$('#mnb');if(!MNJ){b.innerHTML='';return}
   b.innerHTML='<div class="empty">Memuat...</div>';
-  const [c,t]=await Promise.all([sb.from('ia_checklist').select('*').eq('jadwal_id',MNJ).maybeSingle(),sb.from('ia_temuan').select('*').eq('jadwal_id',MNJ).order('nomor')]);
+  const [c,t,nh]=await Promise.all([sb.from('ia_checklist').select('*').eq('jadwal_id',MNJ).maybeSingle(),sb.from('ia_temuan').select('*').eq('jadwal_id',MNJ).order('nomor'),sb.from('ia_nihil').select('auditor').eq('jadwal_id',MNJ)]);
+  NIHOFF=!!nh.error;MNN=nh.error?[]:(nh.data||[]).map(r=>r.auditor);
   if(c.error||t.error){b.innerHTML='<div class="empty">Gagal memuat: '+esc((c.error||t.error).message)+'</div>';return}
   MNC=c.data||null;MNT=(t.data||[]).sort((x,y)=>sq(x)-sq(y)||x.nomor-y.nomor);
   MNR=((MNC&&MNC.butir)||[]).filter(r=>r.man).map(r=>({k:r.ref||'',q:r.q==='(input manual)'?'':(r.q||''),f:r.f||'C'}));
@@ -550,12 +550,17 @@ function mnCnt(){const el=$('#mnct');if(!el)return;const n=h=>MNR.filter(r=>r.f=
 function mnDraw(){const b=$('#mnb');if(!b)return;
   const all=(MNC&&MNC.butir)||[],oth=all.filter(r=>!r.man),cn=h=>oth.filter(r=>r.f===h).length;
   const tc=MNT.filter(x=>x.status==='Ditutup').length;
-  b.innerHTML=`<div class="box" style="margin-bottom:12px"><div class="bh"><h3 style="font-size:15px">A. Hasil Checklist</h3></div>
+  const mj=JADS.find(x=>x.id===MNJ),mau=String(mj&&mj.auditor||'').split(',').map(v=>v.trim()).filter(Boolean);
+  b.innerHTML=`<div class="box" style="margin-bottom:12px"><div class="bh"><h3 style="font-size:15px">Nihil Temuan per Auditor</h3></div>
+      <p class="inf" style="margin:0 0 8px">Centang auditor yang sudah mengumpulkan hasil audit tetapi tidak mendapat temuan. Di tab Ringkasan, auditor itu tidak lagi tertulis belum.</p>
+      ${NIHOFF?'<div class="note">Tabel <b>ia_nihil</b> belum dibuat di server. Jalankan <b>ia_nihil.sql</b> di Supabase SQL Editor.</div>':''}
+      ${mau.length?mau.map(n=>`<label style="display:flex;align-items:center;gap:8px;margin:6px 0;font-weight:600"><input type="checkbox" data-mnn="${esc(n)}" style="width:auto;margin:0"${MNN.includes(n)?' checked':''}> ${esc(n)}</label>`).join(''):'<div class="sm-empty">Jadwal ini belum punya nama auditor.</div>'}</div>
+    <div class="box" style="margin-bottom:12px"><div class="bh"><h3 style="font-size:15px">A. Hasil Checklist</h3></div>
       <p class="inf" style="margin:0 0 8px">${oth.length?`Checklist yang sudah diisi auditor di aplikasi: ${oth.length} butir (C ${cn('C')} &middot; NC ${cn('NC')} &middot; OBS ${cn('OBS')}). Baris manual di bawah ditambahkan ke jumlah ini.`:'Belum ada checklist yang diisi auditor di aplikasi untuk jadwal ini.'}</p>
       <label>Isi cepat: tambah beberapa baris sekaligus</label>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px"><input class="in" id="mnn" type="number" min="1" max="200" value="1" style="width:84px;margin:0"><select class="in" id="mnh" style="width:auto;margin:0"><option value="C">C (Sesuai)</option><option value="NC">NC (Tidak sesuai)</option><option value="OBS">OBS (Observasi)</option></select><button class="btn g bs" id="mnadd" type="button">Tambah baris</button></div>
       <div id="mnrows"></div>
-      <label style="display:flex;align-items:center;gap:8px;margin:12px 0 0;font-weight:700"><input type="checkbox" id="mnfin" style="width:auto;margin:0"${MNC&&MNC.final?' checked':''}> Final (checklist selesai / nihil temuan)</label><p class="inf" style="margin:4px 0 0">Centang jika audit ini selesai walau tidak ada temuan. Auditornya akan tercatat sudah mengumpulkan di Ringkasan.</p>
+      
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px"><span class="inf" id="mnct" style="margin:0"></span><button class="btn bs" id="mnsv" type="button">Simpan Checklist Manual</button></div>
       <div class="note" style="margin-top:8px">Baris NC/OBS di sini hanya dihitung di Ringkasan (Hasil Pemeriksaan Checklist). Jumlah temuan dicatat terpisah di bagian B.</div></div>
     <div class="box"><div class="bh"><h3 style="font-size:15px">B. Temuan (${MNT.length}${MNT.length?` &middot; ${tc} Close &middot; ${MNT.length-tc} Open`:''})</h3><button class="btn bs" id="mntn" type="button">+ Tambah Temuan</button></div>
@@ -564,6 +569,11 @@ function mnDraw(){const b=$('#mnb');if(!b)return;
   mnRows();
   $('#mnadd').onclick=()=>{const n=Math.max(1,Math.min(200,+$('#mnn').value||1)),h=$('#mnh').value;for(let i=0;i<n;i++)MNR.push({k:'',q:'',f:h});mnRows()};
   $('#mnsv').onclick=async()=>{const bt=$('#mnsv');bt.disabled=true;try{await mnSaveCL();toast('Checklist manual tersimpan');await mnLoad()}catch(e){toast('Gagal: '+(e.message||e));bt.disabled=false}};
+  b.querySelectorAll('[data-mnn]').forEach(x=>x.onchange=async()=>{const n=x.dataset.mnn,want=x.checked;
+    if(NIHOFF){x.checked=!want;return toast('Tabel ia_nihil belum dibuat. Jalankan ia_nihil.sql di Supabase')}
+    x.disabled=true;try{const r=want?await sb.from('ia_nihil').upsert({jadwal_id:MNJ,auditor:n,dibuat_oleh:S.nama},{onConflict:'jadwal_id,auditor'}):await sb.from('ia_nihil').delete().eq('jadwal_id',MNJ).eq('auditor',n);
+      if(r.error)throw r.error;MNN=want?[...MNN,n]:MNN.filter(v=>v!==n);toast(want?n+': nihil temuan dicatat':'Nihil temuan dibatalkan')}
+    catch(e){x.checked=!want;toast('Gagal: '+(e.message||e))}x.disabled=false});
   $('#mntn').onclick=()=>mnTemuan();
   $('#mnrg').onclick=()=>{VT='sum';listView()};
   b.querySelectorAll('[data-st]').forEach(x=>x.onchange=async()=>{const r=await sb.from('ia_temuan').update({status:x.value}).eq('id',x.dataset.st);if(r.error){toast('Gagal: '+r.error.message);return mnLoad()}toast('Status diperbarui');mnLoad()});
@@ -571,10 +581,10 @@ function mnDraw(){const b=$('#mnb');if(!b)return;
   b.querySelectorAll('[data-dt]').forEach(x=>x.onclick=async()=>{if(!await secure('Hapus temuan ini?'))return;const r=await sb.from('ia_temuan').delete().eq('id',x.dataset.dt);if(r.error){toast('Gagal: '+r.error.message);return}toast('Temuan dihapus');mnLoad()})}
 async function mnSaveCL(){const j=JADS.find(x=>x.id===MNJ);if(!j)throw new Error('Pilih jadwal dulu');
   const man=MNR.map(r=>({doc:'',q:String(r.q||'').trim()||'(input manual)',ref:String(r.k||'').trim(),cu:'',f:r.f,note:'',man:true,tm:true}));
-  const butir=[...((MNC&&MNC.butir)||[]).filter(r=>!r.man),...man],now=new Date().toISOString(),fe=$('#mnfin'),fv=fe?fe.checked:!!(MNC&&MNC.final);let r;
-  if(MNC)r=await sb.from('ia_checklist').update({butir,final:fv,updated_by:S.nama,updated_at:now}).eq('jadwal_id',MNJ);
+  const butir=[...((MNC&&MNC.butir)||[]).filter(r=>!r.man),...man],now=new Date().toISOString();let r;
+  if(MNC)r=await sb.from('ia_checklist').update({butir,updated_by:S.nama,updated_at:now}).eq('jadwal_id',MNJ);
   else{const dp=[j.dept,j.bagian].filter(Boolean).join(' > ');
-    r=await sb.from('ia_checklist').insert({jadwal_id:MNJ,header:{tgl:j.tanggal||'',no:'',dept:dp,auditor:j.auditor||'',auditee:j.auditee||'',dept2:dp},butir,sig_auditee:null,sig_auditor:null,final:fv,updated_by:S.nama,updated_at:now})}
+    r=await sb.from('ia_checklist').insert({jadwal_id:MNJ,header:{tgl:j.tanggal||'',no:'',dept:dp,auditor:j.auditor||'',auditee:j.auditee||'',dept2:dp},butir,sig_auditee:null,sig_auditor:null,final:false,updated_by:S.nama,updated_at:now})}
   if(r.error)throw r.error}
 function mnTemuan(pre){const ed=!!(pre&&pre.id);pre=pre||{};const mkm=modal(`<h2>${ed?'Ubah Temuan Manual':'Tambah Temuan Manual'}</h2><p>${ed?'Perubahan langsung terhitung di Ringkasan.':'Dicatat untuk jadwal yang dipilih dan langsung terhitung di Ringkasan.'}</p>
     <label>Kategori</label><select id="mk">${[['Mayor','Mayor'],['Minor','Minor'],['OFI','OBS (Observasi)']].map(([v,l])=>`<option value="${v}"${v===(pre.kategori||'Minor')?' selected':''}>${l}</option>`).join('')}</select>
