@@ -623,7 +623,7 @@ function mnTemuan(pre){const ed=!!(pre&&pre.id);pre=pre||{};const mkm=modal(`<h2
 
 // ---------- gambar ringkas untuk status WA (9:16) ----------
 function smWaHtml(o){
-  const rows=[...o.dl].sort((a,b)=>(b[1].t-b[1].c)-(a[1].t-a[1].c)||a[0].localeCompare(b[0]));
+  const rows=[...o.dl].sort((a,b)=>a[0].localeCompare(b[0]));
   const pct=(c,t)=>t?Math.round(c/t*100):0,warna=p=>p>=100?'#2a7d57':p>=50?'#b7791f':'#a8434f';
   const card=(bg,line,label,val)=>`<div style="flex:1;background:${bg};border:1px solid ${line}33;border-top:4px solid ${line};border-radius:12px;padding:8px 10px"><div style="font-size:11px;font-weight:700">${label}</div><div style="font-size:26px;font-weight:800;color:${line}">${val}</div></div>`;
   const bar=p=>`<div style="display:flex;align-items:center;justify-content:flex-end;gap:6px"><div style="width:44px;height:6px;border-radius:3px;background:#e6ebf4;overflow:hidden"><div style="width:${p}%;height:6px;background:${warna(p)}"></div></div><b style="min-width:34px;text-align:right;color:${warna(p)}">${p}%</b></div>`;
