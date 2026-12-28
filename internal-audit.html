@@ -492,7 +492,7 @@ async function sumView(){const lv=$('#lv');lv.innerHTML='<div class="empty">Memu
     const ddCard=`<div class="sm-c" style="display:flex;flex-direction:column"><h4>Hitung Mundur Due Date</h4><p>${ddN?'Batas perbaikan '+tgl(ddN):'Diambil dari due date Audit Log'}</p>${ddN?`<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:12px 0;color:${ddC}"><b style="font-size:${sisa?64:40}px;line-height:1.1">${sisa?Math.abs(sisa):'Hari ini'}</b>${sisa?`<span style="font-size:16px;font-weight:800">${sisa>0?'hari lagi':'hari terlewat'}</span>`:''}</div>`:`<div class="sm-empty">${tt.length&&!opn.length?'Semua temuan sudah Close.':'Belum ada due date yang bisa ditampilkan.'}</div>`}${lain?`<p style="margin:8px 0 0;font-size:12px;color:#c2255c">${lain} temuan lain sudah lewat due date</p>`:''}${noDd?`<p style="margin:8px 0 0;font-size:12px;color:#b45309">${noDd} temuan Open belum ada due date</p>`:''}${noRead?`<p style="margin:8px 0 0;font-size:12px;color:var(--mut)">Due date ${noRead} temuan tidak bisa dibaca dengan akses ini</p>`:''}</div>`;
     lv.innerHTML=`<div class="sm" id="smcap"><div class="sm-cap" id="smhd"><div><small>PT KARYA INDAH MULTIGUNA</small><h2>Ringkasan Hasil Audit Internal</h2><p>${Y==='all'?'Semua periode':'Periode '+Y} &middot; per ${new Date().toLocaleDateString('id-ID',{day:'2-digit',month:'long',year:'numeric'})}</p></div></div>
       <div class="sm-top" data-ig><div><h3>Ringkasan Hasil Audit</h3><p>Seluruh data audit</p></div>
-      <div class="sm-act"><label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;margin:0"><input type="checkbox" id="smpendek" checked style="width:auto;margin:0"> Sampai Daftar Departemen saja</label><label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;margin:0"><input type="checkbox" id="smbelum" style="width:auto;margin:0"> Sertakan auditor yang belum mengumpulkan</label><button class="sm-ss" id="smss" type="button">&#128247; Simpan Gambar</button><button class="sm-ss g" id="smsh" type="button" style="display:none">Bagikan ke WA</button></div>
+      <div class="sm-act"><label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;margin:0"><input type="checkbox" id="smpendek" checked style="width:auto;margin:0"> Sampai Daftar Departemen saja</label><label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;margin:0"><input type="checkbox" id="smbelum" style="width:auto;margin:0"> Sertakan auditor yang belum mengumpulkan</label><button class="sm-ss" id="smwa" type="button">Gambar Status WA</button><button class="sm-ss" id="smss" type="button">&#128247; Simpan Gambar</button><button class="sm-ss g" id="smsh" type="button" style="display:none">Bagikan ke WA</button></div>
       <div class="sm-chips"><button class="sm-chip${Y==='all'?' on':''}" data-y="all" type="button">Semua</button>${yrs.map(y=>`<button class="sm-chip${Y===y?' on':''}" data-y="${y}" type="button">${y}</button>`).join('')}</div></div>
       <div class="sm-kpi">
         <div class="sm-k sm-k1"><span>Jadwal Audit<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M8 3v4M16 3v4M3.5 10h17"/></svg></span><b>${js.length}</b><small>${done} sudah lewat &middot; ${al.length} auditor mengumpulkan</small></div>
@@ -524,6 +524,7 @@ async function sumView(){const lv=$('#lv');lv.innerHTML='<div class="empty">Memu
         if(r.error)throw r.error;
         toast(want?n+': nihil temuan dicatat':'Nihil temuan '+n+' dibatalkan');sumView()
       }catch(e){toast('Gagal: '+(e.message||e));x.disabled=false;x.checked=!want}}});
+    smWaWire(lv,{dl,tot:dtot,ddN,sisa,batas:ddN?tgl(ddN):'',periode:Y==='all'?'':Y,per:tgl(today)});
     smShotWire(lv,Y)
     lv.querySelectorAll('[data-sj]').forEach(b=>b.onclick=()=>{J=JADS.find(j=>j.id===b.dataset.sj);if(J){TAB='tmn';jadwalView()}})};
   draw()}
@@ -619,6 +620,33 @@ function mnTemuan(pre){const ed=!!(pre&&pre.id);pre=pre||{};const mkm=modal(`<h2
     <label>Target perbaikan (opsional)</label><input id="md" type="date" value="${esc(pre.due||'')}">`,
   async()=>{const o={jadwal_id:MNJ,kategori:$('#mk').value,auditor:audFieldVal(mkm,'ma_'),klausul:$('#mc').value.trim()||null,uraian:$('#mu').value.trim()||UR0,pic:audeePickVal(mkm,'mp'),status:$('#ms').value,due:$('#md').value||null};
     let r;if(ed){delete o.jadwal_id;r=await tmUpd(o,pre.id)}else{o.dibuat_oleh=S.nama;r=await tmIns0(o)}if(r.error)throw r.error;toast(NOAUD&&o.auditor?'Temuan tersimpan, tapi nama auditor belum bisa disimpan: kolom auditor belum ada di database':(ed?'Temuan diperbarui':'Temuan ditambahkan'));await mnLoad()},'Simpan');audFieldWire(mkm,'ma_')}
+
+// ---------- gambar ringkas untuk status WA (9:16) ----------
+function smWaHtml(o){
+  const rows=[...o.dl].sort((a,b)=>(b[1].t-b[1].c)-(a[1].t-a[1].c)||a[0].localeCompare(b[0]));
+  const pct=(c,t)=>t?Math.round(c/t*100):0,warna=p=>p>=100?'#2a7d57':p>=50?'#b7791f':'#a8434f';
+  const card=(bg,line,label,val)=>`<div style="flex:1;background:${bg};border:1px solid ${line}33;border-top:4px solid ${line};border-radius:12px;padding:8px 10px"><div style="font-size:11px;font-weight:700">${label}</div><div style="font-size:26px;font-weight:800;color:${line}">${val}</div></div>`;
+  const bar=p=>`<div style="display:flex;align-items:center;justify-content:flex-end;gap:6px"><div style="width:44px;height:6px;border-radius:3px;background:#e6ebf4;overflow:hidden"><div style="width:${p}%;height:6px;background:${warna(p)}"></div></div><b style="min-width:34px;text-align:right;color:${warna(p)}">${p}%</b></div>`;
+  const td='padding:5.5px 6px;border-bottom:1px solid #e3e9f3;text-align:center;vertical-align:middle;',th='padding:8px 6px;text-align:center;font-size:11px;color:#5b6780;';
+  const nada=o.sisa<=7?['#faeff0','#a8434f']:['#fdf5e6','#a86a12'],close=pct(o.tot.c,o.tot.t);
+  const wkt=o.sisa>0?o.sisa+' hari lagi':o.sisa===0?'Hari ini':'Lewat '+(-o.sisa)+' hari';
+  return `<div style="width:540px;min-height:960px;box-sizing:border-box;padding:18px;background:#f3f6fb;color:#0f1f3d;line-height:1.3;display:flex;flex-direction:column;justify-content:center;gap:10px">
+    <div style="background:linear-gradient(120deg,#0e1f4d,#1e4577);color:#fff;border-radius:14px;padding:14px 18px"><div style="font-size:11px;font-weight:700;letter-spacing:1px;color:#b9c6e0">PT KARYA INDAH MULTIGUNA</div><div style="font-size:21px;font-weight:800">Temuan Audit Internal ${o.periode}</div></div>
+    ${o.ddN?`<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;background:${nada[0]};border:1px solid ${nada[1]}33;border-left:6px solid ${nada[1]};border-radius:12px;padding:12px 16px"><div><div style="font-size:12px;font-weight:700">Batas pengumpulan perbaikan</div><div style="font-size:16px;font-weight:800">${o.batas}</div></div><div style="font-size:28px;font-weight:800;color:${nada[1]}">${wkt}</div></div>`:''}
+    <div style="display:flex;gap:8px">${card('#eef3fb','#1e4a86','Total Temuan',o.tot.t)}${card('#eef8f2','#2a7d57','Sudah Close',close+'%')}${card('#faeff0','#a8434f','Masih Open',o.tot.t-o.tot.c)}</div>
+    <table style="width:100%;border-collapse:collapse;background:#fff;font-size:13px"><thead><tr style="background:#e9eef8"><th style="${th}text-align:left">DEPT / AUDITEE</th><th style="${th}">TOTAL</th><th style="${th}">CLOSE</th><th style="${th}">OPEN</th><th style="${th}text-align:right">% CLOSE</th></tr></thead><tbody>${rows.map(([n,d],i)=>{const op=d.t-d.c;return `<tr style="background:${!op?'#eef8f2':i%2?'#f8fafd':'#fff'}"><td style="${td}text-align:left"><b>${esc(n)}</b><div style="font-size:11px;color:#5b6780">${esc([...(d.ae||[])].join(', ')||'-')}</div></td><td style="${td}">${d.t}</td><td style="${td}color:#2a7d57">${d.c}</td><td style="${td}font-size:15px;font-weight:800;color:${op?'#a8434f':'#2a7d57'}">${op}</td><td style="${td}">${bar(pct(d.c,d.t))}</td></tr>`}).join('')}</tbody><tfoot><tr style="background:#e9eef8;font-weight:800;border-top:2px solid #12264f"><td style="${td}text-align:left">TOTAL</td><td style="${td}">${o.tot.t}</td><td style="${td}">${o.tot.c}</td><td style="${td}">${o.tot.t-o.tot.c}</td><td style="${td}">${bar(close)}</td></tr></tfoot></table>
+    <div style="text-align:center;font-size:11px;color:#5b6780">Data per ${o.per}</div></div>`}
+function smWaWire(lv,o){
+  const b=lv.querySelector('#smwa');if(!b)return;
+  b.onclick=async()=>{const t=b.innerHTML;b.disabled=true;b.textContent='Membuat gambar...';
+    const box=document.createElement('div');box.style.cssText='position:fixed;left:-9999px;top:0';box.innerHTML=smWaHtml(o);document.body.append(box);
+    try{await lib('https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js',()=>window.html2canvas);
+      if(document.fonts&&document.fonts.ready)try{await document.fonts.ready}catch{}
+      const cv=await html2canvas(box.firstElementChild,{scale:3,backgroundColor:'#f3f6fb',logging:false});
+      const blob=await new Promise(r=>cv.toBlob(r,'image/png'));if(!blob)throw new Error('Gagal membuat gambar');
+      const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download='status-wa-audit-'+new Date().toISOString().slice(0,10)+'.png';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast('Gambar status WA tersimpan')}
+    catch(e){toast('Gagal: '+(e.message||e))}
+    box.remove();b.disabled=false;b.innerHTML=t}}
 
 // ---------- simpan ringkasan sebagai gambar (PNG) ----------
 function smShotWire(lv,Y){
